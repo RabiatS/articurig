@@ -1,0 +1,82 @@
+/**
+ * Score the alignment on CMU ARCTIC: for every CHIMERA sound matched to an ARCTIC phone, how far
+ * the sound's start lands from the phone's labelled start once CHIMERA's render is mapped onto the
+ * recording. Compares DTW against a plain linear stretch.
+ *
+ *   bun tools/eval-arctic.ts [--voices bdl,slt] [--ids arctic_a0001,…] [--json out/eval.json]
+ *
+ * Needs scripts/fetch-arctic.sh and the CHIMERA renders in out/chimera/<voice>/<id>.{wav,json}.
+ */
+import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { readWav } from "../src/core/wav.ts";
+import { alignAudio, linearAlignment, type Alignment, type AlignOpts } from "../src/core/align.ts";
+import { alignLabels, arcticClass, ipaClass, parseLab } from "../src/core/phones.ts";
+import type { ChimeraLine } from "../src/core/line.ts";
+
+const arg = (k: string, d: string) => {
+  const i = process.argv.indexOf(k);
+  return i > 0 ? process.argv[i + 1] : d;
+};
+const voices = arg("--voices", "bdl,slt").split(",");
+const ids = arg("--ids", "arctic_a0001,arctic_a0002,arctic_a0008,arctic_a0015").split(",");
+const jsonOut = arg("--json", "");
+
+export interface Score {
+  n: number;
+  mean: number;
+  median: number;
+  p90: number;
+  within20: number;
+  within50: number;
+  within80: number;
+}
+
+export function score(errs: number[]): Score {
+  const a = errs.map(Math.abs).sort((x, y) => x - y);
+  const q = (p: number) => a[Math.min(a.length - 1, Math.floor(p * a.length))] ?? NaN;
+  const frac = (ms: number) => a.filter((e) => e <= ms / 1000).length / Math.max(1, a.length);
+  return { n: a.length, mean: a.reduce((s, x) => s + x, 0) / Math.max(1, a.length), median: q(0.5), p90: q(0.9), within20: frac(20), within50: frac(50), within80: frac(80) };
+}
+
+function errorsFor(al: Alignment, line: ChimeraLine, lab: ReturnType<typeof parseLab>): number[] {
+  const truth = lab.filter((p) => arcticClass(p.phone) !== null);
+  const a = truth.map((p) => arcticClass(p.phone)!);
+  const b = line.segments.map((s) => ipaClass(s.ipa));
+  return alignLabels(a, b).map(({ i, j }) => al.chimeraToActor.at(line.segments[j].t0) - truth[i].t0);
+}
+
+const methods: Record<string, (actor: ReturnType<typeof readWav>, chim: ReturnType<typeof readWav>) => Alignment> = {
+  linear: (a, c) => linearAlignment(a, c),
+  dtw: (a, c) => alignAudio(a, c),
+  "dtw-nodelta": (a, c) => alignAudio(a, c, { features: { deltas: false } } as Partial<AlignOpts>),
+  "dtw-smooth9": (a, c) => alignAudio(a, c, { smooth: 9 }),
+};
+
+const all: Record<string, number[]> = {};
+const rows: string[] = [];
+const fmt = (s: Score) => `${(1000 * s.median).toFixed(0).padStart(4)} ms median  ${(1000 * s.mean).toFixed(0).padStart(4)} mean  ${(1000 * s.p90).toFixed(0).padStart(4)} p90  ${(100 * s.within50).toFixed(0).padStart(3)}% ≤50ms  ${(100 * s.within80).toFixed(0).padStart(3)}% ≤80ms`;
+for (const v of voices)
+  for (const id of ids) {
+    const wav = `data/arctic/${v}/${id}.wav`, labF = `data/arctic/${v}/${id}.lab`, cj = `out/chimera/${v}/${id}.json`;
+    if (![wav, labF, cj].every(existsSync)) {
+      console.warn(`skip ${v}/${id}: missing files`);
+      continue;
+    }
+    const actor = readWav(readFileSync(wav));
+    const chim = readWav(readFileSync(cj.replace(/\.json$/, ".wav")));
+    const line = JSON.parse(readFileSync(cj, "utf8")) as ChimeraLine;
+    const lab = parseLab(readFileSync(labF, "utf8"));
+    for (const [name, fn] of Object.entries(methods)) {
+      const e = errorsFor(fn(actor, chim), line, lab);
+      (all[name] ??= []).push(...e);
+      if (name === "dtw" || name === "linear") rows.push(`${v}/${id}  ${name.padEnd(7)} ${fmt(score(e))}  (n=${e.length})`);
+    }
+  }
+console.log(rows.join("\n"));
+console.log("\nAll lines:");
+const summary: Record<string, Score> = {};
+for (const [name, e] of Object.entries(all)) {
+  summary[name] = score(e);
+  console.log(`  ${name.padEnd(12)} ${fmt(summary[name])}  (n=${e.length})`);
+}
+if (jsonOut) writeFileSync(jsonOut, JSON.stringify(summary, null, 2));

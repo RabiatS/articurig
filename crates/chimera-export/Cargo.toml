@@ -1,0 +1,18 @@
+[package]
+name = "chimera-export"
+description = "Make CHIMERA say a line and write its sound, articulator tracks, timing and head telemetry"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+# A workspace of its own: the vendored CHIMERA checkout has its own workspace.
+[workspace]
+
+[dependencies]
+chimera = { path = "../../vendor/chimera/crates/chimera" }
+flate2 = "1"
+serde_json = "1"
+
+[profile.release]
+opt-level = 3

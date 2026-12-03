@@ -1,0 +1,32 @@
+{
+  "name": "articurig",
+  "private": true,
+  "version": "0.1.0",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "chimera:wasm": "cd vendor/chimera && bun install && bun run wasm",
+    "export:build": "cd crates/chimera-export && cargo build --release",
+    "test": "bun test ./tests/",
+    "typecheck": "tsc --noEmit",
+    "eval": "bun tools/eval-arctic.ts",
+    "viewer": "vite --config viewer/vite.config.ts --host 127.0.0.1",
+    "video": "bun tools/record-video.ts"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "0.186.1",
+    "zustand": "5.0.16"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.4",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "0.186.0",
+    "@vitejs/plugin-react": "6.2.1",
+    "playwright-core": "1.64.1",
+    "typescript": "7.0.2",
+    "vite": "8.3.6"
+  }
+}

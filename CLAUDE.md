@@ -1,0 +1,21 @@
+# ArticuRig
+
+Auto-rig a realistic character's mouth and animate jaw, tongue, lips and larynx from a voice recording plus its script, using the CHIMERA physical vocal tract model.
+
+## Rules for this project
+
+- The app must run with no backend. Keep the mock working and in step with the real backend.
+- Record any account created on a live project in `docs/status.md`, then delete it. Never name one Rabiat.
+- End of a session: `/status-pass`. Before any release, deploy or push to main: `/ship-check`.
+
+## Toolchain
+
+- Bun for TypeScript (tests, tools, viewer). Rust from Homebrew's keg-only rustup: prefix commands with `export PATH=/opt/homebrew/opt/rustup/bin:$PATH`.
+- ffmpeg: `/Users/rabiats/.venvs/ml/bin/ffmpeg` (the recorder finds it, or set `FFMPEG`). Video capture drives Google Chrome through playwright-core.
+- `vendor/chimera` is a pinned submodule. Don't edit it; build on it from outside (path imports `@chimera/...` in the viewer, a path dependency in `crates/chimera-export`). The viewer dedupes react, three and zustand to this project's copies, which match CHIMERA's pinned versions: bump them together.
+
+## Layout and conventions
+
+- `out/` and `data/` are generated or downloaded and gitignored. `scripts/proof.sh` rebuilds them.
+- Alignment quality is measured, not eyeballed: `bun tools/eval-arctic.ts` before and after any change to features, DTW or maps. Current baseline: 23 ms median, 92% within 80 ms.
+- The viewer's `?capture` mode hands the clock to `tools/record-video.ts`; keep every animated thing reading the clock or requestAnimationFrame so captures stay frame-exact.

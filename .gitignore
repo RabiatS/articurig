@@ -1,0 +1,23 @@
+# macOS
+.DS_Store
+
+# Node
+node_modules/
+dist/
+.expo/
+
+# Keys and local config. Never commit these.
+.env
+.env.*
+!.env.example
+*.p8
+*.p12
+*.keystore
+
+# Client threads and raw sources carry third party details; they stay local.
+docs/brief-raw.*
+
+# Downloaded test audio and generated renders (scripts/fetch-arctic.sh, make)
+data/
+out/
+target/

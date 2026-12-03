@@ -1,0 +1,284 @@
+/* The proof-test viewer, in CHIMERA's vector-display look (its variables and fonts come from its styles.css). */
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  background: #000;
+}
+
+.ar {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100vh;
+  color: var(--ink);
+  font-family: Archivo, system-ui, sans-serif;
+  padding: 14px 18px 12px;
+  box-sizing: border-box;
+  gap: 10px;
+}
+
+.ar-msg {
+  color: var(--label);
+  font-family: Archivo, system-ui, sans-serif;
+  padding: 24px;
+}
+
+.ar-top {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  min-width: 0;
+}
+
+.ar-mark {
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--green);
+  font-size: 18px;
+}
+
+.ar-kicker {
+  color: var(--amber);
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.ar-headline {
+  color: var(--label);
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ar-body {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) 200px;
+  gap: 12px;
+  min-height: 0;
+}
+
+.ar-aligned .ar-body,
+.ar-chimera .ar-body {
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 18px;
+}
+
+.ar-aligned .ar-bottom,
+.ar-chimera .ar-bottom {
+  display: flex;
+  flex-direction: column;
+  height: auto;
+  min-height: 0;
+  gap: 14px;
+}
+
+.ar-aligned .ar-curves,
+.ar-chimera .ar-curves {
+  flex: 1;
+}
+
+.ar-aligned .ar-meta,
+.ar-chimera .ar-meta {
+  flex: none;
+  padding-top: 6px;
+}
+
+.ar-heads {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  min-height: 0;
+}
+
+.ar-aligned .ar-heads,
+.ar-chimera .ar-heads {
+  grid-template-columns: 1fr;
+}
+
+.ar-head {
+  min-height: 0;
+  height: 100%;
+}
+
+.ar-head .screen-body {
+  position: relative;
+}
+
+.ar-bottom {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 18px;
+  align-items: stretch;
+  min-height: 0;
+}
+
+.ar-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ar-line {
+  font-size: 17px;
+  color: var(--ink);
+}
+
+.ar-source {
+  font-size: 12px;
+  color: var(--label-quiet);
+  line-height: 1.45;
+}
+
+.ar-source b {
+  color: var(--green);
+  font-weight: 600;
+}
+
+.ar-transcript {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  margin-top: 4px;
+}
+
+.ar-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.ar-words span {
+  transition: color 60ms linear;
+}
+
+.ar-words span[data-state="next"] {
+  color: #2a6a95;
+}
+
+.ar-words span[data-state="now"] {
+  color: var(--green);
+  text-shadow: 0 0 8px rgba(91, 227, 129, 0.55);
+}
+
+.ar-words span[data-state="said"] {
+  color: var(--label);
+}
+
+.ar-sound {
+  font-size: 20px;
+  color: var(--amber);
+  min-width: 60px;
+}
+
+.ar-audio {
+  margin-top: auto;
+  width: 100%;
+  height: 32px;
+}
+
+.ar-curves {
+  position: relative;
+  min-height: 0;
+  border: 1px solid var(--frame);
+  border-radius: 6px;
+}
+
+.ar-curves canvas {
+  position: absolute;
+  inset: 4px 0;
+  width: 100%;
+  height: calc(100% - 8px);
+}
+
+.ar-card {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 9vw;
+  gap: 22px;
+  font-family: Archivo, system-ui, sans-serif;
+  color: var(--ink);
+  box-sizing: border-box;
+}
+
+.ar-card-mark {
+  font-size: 64px;
+  font-weight: 700;
+  color: var(--green);
+  letter-spacing: 0.03em;
+  text-shadow: 0 0 18px rgba(91, 227, 129, 0.35);
+}
+
+.ar-card-kicker {
+  font-size: 22px;
+  color: var(--amber);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+.ar-card-sub {
+  font-size: 22px;
+  color: var(--label);
+}
+
+.ar-card-steps {
+  margin: 8px 0 0;
+  padding-left: 1.4em;
+  font-size: 20px;
+  line-height: 1.7;
+  color: var(--ink);
+}
+
+.ar-card-steps li::marker {
+  color: var(--amber);
+}
+
+.ar-card-stats {
+  display: flex;
+  gap: 8vw;
+  margin: 10px 0;
+}
+
+.ar-card-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 18px;
+  color: var(--label);
+}
+
+.ar-big {
+  font-size: 72px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.ar-good {
+  color: var(--green);
+  text-shadow: 0 0 16px rgba(91, 227, 129, 0.4);
+}
+
+.ar-bad {
+  color: var(--red);
+}
+
+.ar-small {
+  font-size: 15px;
+  color: var(--label-quiet);
+}
+
+.ar-card-next {
+  font-size: 17px;
+  color: var(--label-quiet);
+  border-top: 1px solid var(--frame);
+  padding-top: 16px;
+}
