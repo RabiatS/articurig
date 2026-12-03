@@ -19,3 +19,6 @@ Auto-rig a realistic character's mouth and animate jaw, tongue, lips and larynx 
 - `out/` and `data/` are generated or downloaded and gitignored. `scripts/proof.sh` rebuilds them.
 - Alignment quality is measured, not eyeballed: `bun tools/eval-arctic.ts` before and after any change to features, DTW or maps. Current baseline: 23 ms median, 92% within 80 ms.
 - The viewer's `?capture` mode hands the clock to `tools/record-video.ts`; keep every animated thing reading the clock or requestAnimationFrame so captures stay frame-exact.
+- Review looks with `tools/snap.ts` (full-size stills): the browser pane's screenshots are too downscaled to judge lips.
+- glTF bone and node names: no dots and no duplicates (three.js strips dots and renames duplicates).
+- CHIMERA's engine module reads the wasm as it loads: in Bun, `await initChimera(...)` and then import `engine.ts` and anything using it dynamically (see `src/rig/chimera.ts`).

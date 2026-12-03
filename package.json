@@ -11,7 +11,9 @@
     "typecheck": "tsc --noEmit",
     "eval": "bun tools/eval-arctic.ts",
     "viewer": "vite --config viewer/vite.config.ts --host 127.0.0.1",
-    "video": "bun tools/record-video.ts"
+    "video": "bun tools/record-video.ts",
+    "character": "bun tools/make-character.ts",
+    "animate": "scripts/animate.sh"
   },
   "dependencies": {
     "react": "19.3.1",

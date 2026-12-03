@@ -1,7 +1,8 @@
 /**
  * The proof-test viewer: CHIMERA's own 3D head (imported from the vendored checkout as
  * `@chimera/...`) replaying aligned telemetry against the actor's recording.
- * Serves `out/aligned/<id>/…` at `/lines/<id>/…` and `out/eval.json` at `/eval.json`.
+ * Serves `out/aligned/<id>/…` at `/lines/<id>/…`, `out/character/…` at `/characters/…` and
+ * `out/eval.json` at `/eval.json`.
  */
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
@@ -14,7 +15,7 @@ const project = resolve(root, "..");
 const vendor = resolve(project, "vendor/chimera");
 const outDir = resolve(project, "out");
 
-const TYPES: Record<string, string> = { ".json": "application/json", ".wav": "audio/wav", ".tele": "application/octet-stream" };
+const TYPES: Record<string, string> = { ".json": "application/json", ".wav": "audio/wav", ".tele": "application/octet-stream", ".glb": "model/gltf-binary" };
 
 function serveOut(): Plugin {
   return {
@@ -32,6 +33,7 @@ function serveOut(): Plugin {
         let file: string | null = null;
         if (url === "/eval.json") file = resolve(outDir, "eval.json");
         else if (url.startsWith("/lines/")) file = resolve(outDir, "aligned", url.slice("/lines/".length));
+        else if (url.startsWith("/characters/")) file = resolve(outDir, "character", url.slice("/characters/".length));
         if (!file) return next();
         if (!file.startsWith(outDir) || !existsSync(file) || !statSync(file).isFile()) {
           res.statusCode = 404;

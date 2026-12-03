@@ -1,5 +1,41 @@
 # Status
 
+## 3 Dec 2026, milestone 2: an auto-rigged character, exported as glTF
+
+Built the rig, the retarget and the export together: a realistic head is rigged from nine landmarks, CHIMERA's aligned motion is baked onto its bones, and it comes out as one .glb.
+
+What exists:
+
+- `src/rig/makehuman.ts`, `load.ts`: the test head. MakeHuman's base mesh (CC0, fetched by `scripts/fetch-makehuman.sh`), shaped young adult male, cut below the larynx, with its own teeth, tongue and eyes. 4,901 vertices.
+- `src/rig/landmarks.ts`: the nine landmarks (TMJ, chin, stomion, upper and lower lip, both corners, larynx, four tongue joints), found automatically on this head. The corners come first (the vertices MakeHuman's smile target moves most), and the lips are searched around their height. An earlier version anchored on the tongue tip and picked the nose tip as the upper lip.
+- `src/rig/fit.ts`: least-squares 2D similarity from CHIMERA's side view to the head. On this head: scale 1.06, a 6.6° turn, **1.9 mm RMS** over five landmarks (condyle, stomion, tongue tip, both lip fronts). CHIMERA's anatomy really does fit a real head.
+- `src/rig/autorig.ts`: 11 bones (Head, Jaw, UpperLip, LowerLip, LipCorner_L/R, Larynx, Tongue1-4) and every vertex's weights. Which side of the mouth a vertex is on comes from distance along the skin (the lips only join at the corners), so the lips, gums and mouth lining split cleanly even where the lips touch.
+- `src/rig/controls.ts`, `retarget.ts`, `chimera.ts`: per frame, CHIMERA's geometry (jaw angle, tongue surface, lip edges, glottis, lip width) becomes bone poses. The jaw turns by CHIMERA's angle about the head's TMJ; the lips and larynx move by CHIMERA's displacement; the corners follow its lip width; each tongue joint rides CHIMERA's tongue surface at its own distance from the tip. Lines said with CHIMERA's female body are fitted with its own anatomy (scale 1.18), so any body drives the same head. Outside the spoken span the mouth eases to a closed rest (CHIMERA idles with it open).
+- `src/rig/gltf.ts`, `look.ts`: GLB writer (skinned mesh, 4 materials, vertex colours for skin, lips, mouth lining and irises, inverse bind matrices, one baked animation at 60 fps). Bone names avoid dots, which three.js strips.
+- `tools/make-character.ts`, `scripts/animate.sh`: one command from a recording and its script to `out/character/<name>.glb`. `scripts/proof.sh` now builds a character per ARCTIC line.
+- Viewer: `character` mode plays the exported .glb with three's GLTFLoader (exactly what another glTF player gets), front and cutaway; `rig` mode shows the weights; `title2` and `end2` cards. `tools/snap.ts` saves full-size stills for review.
+
+Verified:
+
+- `bun run test`: 17 pass (10 new: similarity recovery, surface distance across a lip gap, speech easing, GLB structure, and on the real head: landmarks, weights sum to 1, teeth on the right bones, lips split at the seam). `bun run typecheck`: clean.
+- All 8 ARCTIC lines export: 356-379 KB each, about 90 ms to rig and bake. `scripts/animate.sh` on a fresh clip: about 1 s end to end for a 2.3 s line.
+- Loaded every view in Chrome with no console errors; reviewed full-size stills at several moments of two lines, then the recorded video frame by frame.
+- Video: [updates/2026-12-03-milestone-2-character.mp4](../updates/2026-12-03-milestone-2-character.mp4) (27 s, 1280x720, with sound).
+
+Not verified yet:
+
+- Not opened in Blender or Unity yet. It loads in three.js; the file follows the glTF 2.0 layout, but no external validator has run on it.
+- Lips are four bones, not blend shapes: good for jaw, opening and rounding, softer than a studio rig on closures and fine shapes. The MakeHuman teeth are blocky helper geometry.
+- The tongue is MakeHuman's thin blade following CHIMERA's dorsum; CHIMERA's tongue body below it isn't modelled. The head's palate sits about 1 cm above CHIMERA's, so tongue contacts (t, d, k) come close to the roof without touching.
+- Landmarks are automatic for the MakeHuman head only. Any other head needs clicking (not built yet).
+- When an actor starts speaking almost at once (ARCTIC lines start about 0.1 s in), the first frame is already half open.
+
+Next:
+
+1. Rabiat's verdict on the video.
+2. Open a .glb in Blender and Unity (glTFast) and fix whatever they disagree on.
+3. Landmark clicking in the viewer, so any head with teeth and a tongue can be rigged.
+
 ## 3 Dec 2026, proof test 1: go
 
 Built the first milestone: CHIMERA's motion for a line, re-timed onto a real recording of it, shown on CHIMERA's own 3D head.
@@ -17,19 +53,17 @@ Verified:
 - Alignment against CMU ARCTIC phone labels, 8 lines, 2 speakers (bdl male, slt female), 220 sound boundaries: **23 ms median error, 92% within 80 ms**. A plain linear stretch gets 77 ms and 51%. (ARCTIC's labels are themselves automatic, so some of the error is theirs.)
 - `bun run test`: 7 pass. `bun run typecheck`: clean (covers `src`, `tools`, `tests`; the viewer is checked by Vite at runtime only).
 - `scripts/proof.sh` reproduces everything in about 5 s.
-- Video: `out/video/proof-test-1.mp4` (27 s, 1280x720, with sound), recorded frame by frame so picture and sound stay in sync. Frames checked by eye.
+- Video: [updates/2026-12-03-proof-test-1.mp4](../updates/2026-12-03-proof-test-1.mp4) (27 s, 1280x720, with sound), recorded frame by frame so picture and sound stay in sync. Rabiat watched it with sound on 3 Dec: in sync, looks right. Go.
 
 Not verified yet:
 
-- Nobody has watched the video with sound to judge whether the motion *looks* right; it is in sync by construction, but that's not the same as looking natural.
 - Only clean read speech (ARCTIC). No emotional, fast or ad-libbed lines yet.
 - Long pauses in the actor's audio hold the mouth still rather than relaxing it.
 
 Next:
 
-1. Watch the video and judge the look.
-2. Milestone 2: the retarget layer (articulators to jaw, tongue chain, lips, larynx controls).
-3. Find a CC0 realistic head with teeth and a tongue (MakeHuman / MPFB) for milestone 3.
+1. Milestone 2: the retarget layer (articulators to jaw, tongue chain, lips, larynx controls).
+2. Find a CC0 realistic head with teeth and a tongue (MakeHuman / MPFB) for milestone 3.
 
 ## 3 Dec 2026, project started
 

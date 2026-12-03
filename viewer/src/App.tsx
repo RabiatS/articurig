@@ -5,6 +5,10 @@
  *   (left) and the same motion aligned to the recording (right).
  * - `aligned`: the recording and the aligned head alone, larger.
  * - `chimera`: CHIMERA's own voice and its own motion: the source the alignment starts from.
+ * - `character`: the exported, auto-rigged character (out/character/<id>.glb) playing the line:
+ *   a three-quarter view and a cutaway with CHIMERA's vocal tract drawn over the cut.
+ * - `rig`: the auto-rig's skin weights and bones, the line playing silently on a loop.
+ * - `title`, `end`, `title2`, `end2`: the video's cards (proof test 1, milestone 2).
  *
  * `?capture` hands the clock to the video recorder (tools/record-video.ts).
  */
@@ -21,10 +25,25 @@ import { V } from "@chimera/ui/colors.ts";
 import type { ViewFlags } from "@chimera/ui/render/anatomy.ts";
 import type { OverlayFn } from "@chimera/ui/components/AnatomyView.tsx";
 import { readWav } from "../../src/core/wav.ts";
-import { AudioClock, captureClock, capturing, type Clock } from "./clock.ts";
+import { AudioClock, captureClock, capturing, WallClock, type Clock } from "./clock.ts";
 import { Curves, type CurveTrack } from "./Curves.tsx";
+import { BONE_COLORS, CharacterView } from "./Character.tsx";
 
-type Mode = "compare" | "aligned" | "chimera" | "title" | "end";
+type Mode = "compare" | "aligned" | "chimera" | "character" | "rig" | "title" | "end" | "title2" | "end2";
+type CardKind = "title" | "end" | "title2" | "end2";
+/** the rig shot's length (s): it loops the line silently */
+const RIG_SHOT = 7;
+
+interface CharacterStats {
+  fit: { scale: number; thetaDeg: number; rmsCm: number };
+  vertices: number;
+  bones: string[];
+  frames: number;
+  fps: number;
+  bytes: number;
+  rigMs: number;
+  controlsMs: number;
+}
 
 interface Word {
   word: string;
@@ -159,16 +178,57 @@ function Transcript(props: { words: Word[]; segments: Segment[]; clock: Clock; a
 
 
 /** Title and result cards for the video (`?mode=title` / `?mode=end`). */
-function Card(props: { kind: "title" | "end"; stats: EvalSummary | null }) {
+function Card(props: { kind: CardKind; stats: EvalSummary | null; character: CharacterStats | null }) {
   const dtw = props.stats?.["dtw"], lin = props.stats?.["linear"];
   const ms = (x?: number) => (x === undefined ? "…" : `${Math.round(x * 1000)} ms`);
   const pc = (x?: number) => (x === undefined ? "…" : `${Math.round(x * 100)}%`);
   useEffect(() => {
     if (window.__articurig) {
-      window.__articurig.ready = props.kind === "title" || !!props.stats;
-      (window.__articurig as unknown as { duration: number }).duration = 3.5;
+      window.__articurig.ready = props.kind === "title" || props.kind === "title2" || (props.kind === "end" ? !!props.stats : !!props.character);
+      (window.__articurig as unknown as { duration: number }).duration = props.kind === "end2" ? 4.5 : 3.5;
     }
-  }, [props.stats]);
+  }, [props.stats, props.character]);
+  if (props.kind === "title2")
+    return (
+      <div className="ar-card">
+        <div className="ar-card-mark">ArticuRig</div>
+        <div className="ar-card-sub">Milestone 2 · an auto-rigged character, its mouth driven by CHIMERA</div>
+        <ol className="ar-card-steps">
+          <li>A realistic head (MakeHuman, CC0) with teeth and tongue. Nine landmarks: jaw pivot, lips, corners, larynx, tongue.</li>
+          <li>ArticuRig fits CHIMERA's anatomy to them and builds 11 bones and every vertex's skin weights.</li>
+          <li>CHIMERA's jaw, lips, tongue and larynx, aligned to the actor, are baked onto the bones and exported as glTF.</li>
+        </ol>
+      </div>
+    );
+  if (props.kind === "end2") {
+    const c = props.character;
+    return (
+      <div className="ar-card">
+        <div className="ar-card-kicker">Result</div>
+        <div className="ar-card-sub">One command, scripts/animate.sh: a recording and its script in, a rigged, animated .glb out (Blender, Unity, three.js)</div>
+        <div className="ar-card-stats ar-card-stats3">
+          <div>
+            <span className="ar-big ar-good">{c ? `${(c.fit.rmsCm * 10).toFixed(1)} mm` : "…"}</span>
+            <span>CHIMERA's anatomy fitted to the head</span>
+            <span className="ar-small">RMS over 5 landmarks, scale {c?.fit.scale.toFixed(2)}</span>
+          </div>
+          <div>
+            <span className="ar-big ar-good">{c ? `${Math.round(c.rigMs + c.controlsMs)} ms` : "…"}</span>
+            <span>to rig the head and bake the motion</span>
+            <span className="ar-small">
+              {c?.bones.length} bones, {c?.vertices} vertices, {c?.frames} frames at {c?.fps} fps
+            </span>
+          </div>
+          <div>
+            <span className="ar-big ar-good">{c ? `${Math.round(c.bytes / 1024)} KB` : "…"}</span>
+            <span>the exported .glb</span>
+            <span className="ar-small">skinned mesh, bones, baked animation</span>
+          </div>
+        </div>
+        <div className="ar-card-next">Next: click landmarks on any head in the browser · finer lips (more bones or blend shapes) · open the .glb in Blender and Unity to check it there</div>
+      </div>
+    );
+  }
   if (props.kind === "title")
     return (
       <div className="ar-card">
@@ -208,6 +268,9 @@ function App() {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [stats, setStats] = useState<EvalSummary | null>(null);
+  const [character, setCharacter] = useState<CharacterStats | null>(null);
+  const [views, setViews] = useState(0);
+  const needsViews = mode === "character" || mode === "rig" ? 2 : 0;
   const audioRef = useRef<HTMLAudioElement>(null);
   const [clock, setClock] = useState<Clock | null>(capturing ? captureClock() : null);
 
@@ -225,26 +288,38 @@ function App() {
         get(base + line.chimera.file).then((r) => r.arrayBuffer()),
       ]);
       setLoaded({ id, line, own: new TeleTrack(own), aligned: new TeleTrack(aligned), wave: { actor: readWav(actorWav).samples, chimera: readWav(chimWav).samples } });
-      if (window.__articurig && mode !== "title" && mode !== "end") {
-        window.__articurig.ready = true;
-        (window.__articurig as unknown as { duration: number }).duration = mode === "chimera" ? line.chimera.duration : line.actor.duration;
-      }
+      if (window.__articurig && !isCard(mode)) (window.__articurig as unknown as { duration: number }).duration = mode === "chimera" ? line.chimera.duration : mode === "rig" ? RIG_SHOT : line.actor.duration;
     })().catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
     fetch("/eval.json")
       .then((r) => (r.ok ? r.json() : null))
       .then(setStats)
       .catch(() => {});
+    if (mode === "end2")
+      fetch(`/characters/${q.get("line") ?? "bdl_a0001"}.json`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then(setCharacter)
+        .catch(() => {});
   }, []);
 
+  // the recorder starts once the line and every character view have loaded
   useEffect(() => {
-    if (!capturing && loaded && audioRef.current && !clock) setClock(new AudioClock(audioRef.current));
+    if (window.__articurig && !isCard(mode) && loaded && views >= needsViews) window.__articurig.ready = true;
+  }, [loaded, views]);
+
+  useEffect(() => {
+    if (!capturing && loaded && !clock) {
+      if (mode === "rig") setClock(new WallClock());
+      else if (audioRef.current) setClock(new AudioClock(audioRef.current));
+    }
   }, [loaded, clock]);
 
-  if (mode === "title" || mode === "end") return <Card kind={mode} stats={stats} />;
+  if (isCard(mode)) return <Card kind={mode} stats={stats} character={character} />;
   if (error) return <p className="ar-msg">Could not load: {error}</p>;
   if (!loaded) return <p className="ar-msg">Loading…</p>;
   const { line } = loaded;
   const actorClock = mode !== "chimera";
+  const glb = `/characters/${loaded.id}.glb`;
+  const viewReady = () => setViews((n) => n + 1);
   const words = mouthWordsOf(line.words, actorClock);
   const ownWords = mouthWordsOf(line.words, false);
   const dtw = stats?.["dtw"], lin = stats?.["linear"];
@@ -254,7 +329,11 @@ function App() {
       ? { kicker: "Step 1 · the source", text: "CHIMERA says the line: its own voice, its own physically simulated motion" }
       : mode === "compare"
         ? { kicker: "Step 2 · real recording", text: "The actor's audio. Left: CHIMERA's motion on its own clock. Right: the same motion aligned by ArticuRig" }
-        : { kicker: "Step 3 · aligned", text: "The actor's audio driving jaw, lips, tongue and larynx" };
+        : mode === "character"
+          ? { kicker: "Milestone 2 · the character", text: "The exported .glb playing the actor's line: jaw, lips, tongue and larynx driven by CHIMERA" }
+          : mode === "rig"
+            ? { kicker: "Milestone 2 · the auto-rig", text: "Skin weights from nine landmarks, coloured by bone, with the bones moving" }
+            : { kicker: "Step 3 · aligned", text: "The actor's audio driving jaw, lips, tongue and larynx" };
 
   return (
     <div className={`ar ar-${mode}`}>
@@ -271,6 +350,24 @@ function App() {
               <Head title="CHIMERA's own timing" sub="not aligned" track={loaded.own} clock={clock} words={ownWords} facing={1} accent={V.amber} />
               <Head title="Aligned to the recording" sub="ArticuRig" track={loaded.aligned} clock={clock} words={words} facing={-1} accent={V.green} />
             </>
+          ) : mode === "character" ? (
+            <>
+              <Screen className="ar-head" focus title="Character" sub="exported .glb, three-quarter view">
+                <CharacterView glb={glb} clock={clock} view="front" onReady={viewReady} />
+              </Screen>
+              <Screen className="ar-head" focus title="Cutaway" sub="CHIMERA's vocal tract drawn over the cut">
+                <CharacterView glb={glb} clock={clock} view="cutaway" track={line.articAligned} body={line.body} speech={speechSpan(line.segments)} onReady={viewReady} />
+              </Screen>
+            </>
+          ) : mode === "rig" ? (
+            <>
+              <Screen className="ar-head" focus title="Skin weights" sub="11 bones, coloured by bone">
+                <CharacterView glb={glb} clock={clock} view="weights" orbit={RIG_SHOT} loop onReady={viewReady} />
+              </Screen>
+              <Screen className="ar-head" focus title="Inside" sub="jaw, tongue chain and larynx">
+                <CharacterView glb={glb} clock={clock} view="weights-cut" loop onReady={viewReady} />
+              </Screen>
+            </>
           ) : mode === "chimera" ? (
             <Head title="CHIMERA" sub={`${line.body} body · its own voice`} track={loaded.own} clock={clock} words={ownWords} facing={1} accent={V.green} />
           ) : (
@@ -278,6 +375,19 @@ function App() {
           ))}
       </main>
       <footer className="ar-bottom">
+        {mode === "rig" ? (
+          <div className="ar-meta ar-legend">
+            {Object.entries(BONE_COLORS)
+              .filter(([b]) => b !== "LipCorner_R")
+              .map(([b, c]) => (
+                <span key={b}>
+                  <i style={{ background: c }} />
+                  {b === "LipCorner_L" ? "LipCorner_L/R" : b}
+                </span>
+              ))}
+            <div className="ar-source">Landmarks: jaw pivot (TMJ), chin, lips, lip corners, larynx, tongue root to tip. Weights come from distance along the skin, so the lips part cleanly at the seam.</div>
+          </div>
+        ) : (
         <div className="ar-meta">
           <div className="ar-line">“{line.text}”</div>
           <div className="ar-source">
@@ -291,7 +401,8 @@ function App() {
           {clock && <Transcript words={line.words} segments={line.segments} clock={clock} actorClock={actorClock} />}
           {!capturing && <audio ref={audioRef} src={`/lines/${loaded.id}/${audioFile}`} controls className="ar-audio" />}
         </div>
-        {clock && (
+        )}
+        {clock && mode !== "rig" && (
           <Curves
             clock={clock}
             main={actorClock ? line.articAligned : line.artic}
@@ -304,6 +415,15 @@ function App() {
       </div>
     </div>
   );
+}
+
+/** from the first sound to the last, on the actor's clock */
+function speechSpan(segments: Segment[]): [number, number] {
+  return [Math.min(...segments.map((s) => s.a0)), Math.max(...segments.map((s) => s.a1))];
+}
+
+function isCard(m: Mode): m is CardKind {
+  return m === "title" || m === "end" || m === "title2" || m === "end2";
 }
 
 export function mount(root: HTMLElement): void {

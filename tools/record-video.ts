@@ -91,7 +91,8 @@ for (const [n, shot] of shots.entries()) {
   for (let i = 0; i < 90; i++) await page.evaluate(() => (window as unknown as { __step(ms: number): void }).__step(1000 / 60));
   await page.waitForTimeout(300);
 
-  const card = mode === "title" || mode === "end";
+  // cards and the rig shot are silent
+  const card = !line || mode === "rig";
   const total = card ? duration : LEAD + duration + TAIL;
   const frames = Math.round(total * fps);
   const dir = join(work, `shot${n}`);

@@ -39,6 +39,16 @@ export function captureClock(): Clock {
   };
 }
 
+/** A clock that just runs (views with no sound). */
+export class WallClock implements Clock {
+  readonly epoch = 0;
+  readonly playing = true;
+  private readonly start = performance.now();
+  time(): number {
+    return (performance.now() - this.start) / 1000;
+  }
+}
+
 export class AudioClock implements Clock {
   epoch = 0;
   constructor(readonly el: HTMLAudioElement) {
