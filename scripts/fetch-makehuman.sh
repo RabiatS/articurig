@@ -10,7 +10,8 @@ d=data/makehuman
 mkdir -p "$d"
 [ -f "$d/LICENSE.ASSETS.md" ] || curl -fsS "$BASE/LICENSE.ASSETS.md" -o "$d/LICENSE.ASSETS.md"
 [ -f "$d/base.obj" ] || curl -fsS "$BASE/makehuman/data/3dobjs/base.obj" -o "$d/base.obj"
-for t in macrodetails/african-male-young macrodetails/asian-male-young macrodetails/caucasian-male-young; do
+# male and female young adults of each race (the female head is one of the rigger's test heads)
+for t in macrodetails/{african,asian,caucasian}-{male,female}-young; do
   f="$d/targets/$t.target"
   mkdir -p "$(dirname "$f")"
   [ -f "$f" ] || curl -fsS "$BASE/makehuman/data/targets/$t.target" -o "$f"

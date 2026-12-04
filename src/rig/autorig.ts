@@ -16,7 +16,7 @@
  * tongue blends between its two nearest joints along its length; the lower teeth ride the jaw.
  */
 import type { HeadMesh, PartName, V3 } from "./makehuman.ts";
-import type { Landmarks } from "./landmarks.ts";
+import { headScale, type Landmarks } from "./landmarks.ts";
 
 export const BONES = ["Head", "Jaw", "UpperLip", "LowerLip", "LipCorner_L", "LipCorner_R", "Larynx", "Tongue1", "Tongue2", "Tongue3", "Tongue4"] as const;
 export type BoneName = (typeof BONES)[number];
@@ -111,6 +111,21 @@ export function surfaceDistance(positions: V3[], triangles: number[], seeds: num
   return d;
 }
 
+/**
+ * Surface distances over the skin from the skin vertices nearest some points, crossing UV seams
+ * (through the head's weld map), for every vertex.
+ */
+export function skinDistance(h: HeadMesh, from: V3[]): Float64Array {
+  const weld = h.weld;
+  const tris = weld ? h.parts.skin.map((i) => weld[i]) : h.parts.skin;
+  const seeds = from.map((p) => nearestVertex(h, p)).map((i) => (weld ? weld[i] : i));
+  const d = surfaceDistance(h.positions, tris, seeds);
+  if (!weld) return d;
+  const out = new Float64Array(d.length);
+  for (let i = 0; i < d.length; i++) out[i] = d[weld[i]];
+  return out;
+}
+
 /** The skin vertex nearest a point. */
 function nearestVertex(h: HeadMesh, p: V3): number {
   let best = -1, bd = Infinity;
@@ -122,7 +137,9 @@ function nearestVertex(h: HeadMesh, p: V3): number {
 }
 
 export function autoRig(h: HeadMesh, lm: Landmarks, opts: Partial<WeightOpts> = {}): Rig {
-  const o = { ...DEFAULT_WEIGHTS, ...opts };
+  // every length below is for the test head in cm; k scales it to this head and its units
+  const k0 = headScale(lm);
+  const o = Object.fromEntries(Object.entries({ ...DEFAULT_WEIGHTS, ...opts }).map(([key, v]) => [key, v * k0])) as unknown as WeightOpts;
   const rest: V3[] = [lm.head, lm.tmj, lm.upperLip, lm.lowerLip, lm.cornerL, lm.cornerR, lm.larynx, ...lm.tongue];
   const parent = BONES.map((_, i) => (i === 0 ? -1 : 0));
   const n = h.positions.length;
@@ -132,10 +149,10 @@ export function autoRig(h: HeadMesh, lm: Landmarks, opts: Partial<WeightOpts> = 
   const partOf = new Array<PartName>(n).fill("skin");
   for (const [part, tris] of Object.entries(h.parts) as [PartName, number[]][]) for (const i of tris) partOf[i] = part;
 
-  const dU = surfaceDistance(h.positions, h.parts.skin, [nearestVertex(h, lm.upperLip)]);
-  const dL = surfaceDistance(h.positions, h.parts.skin, [nearestVertex(h, lm.lowerLip)]);
-  const dCL = surfaceDistance(h.positions, h.parts.skin, [nearestVertex(h, lm.cornerL)]);
-  const dCR = surfaceDistance(h.positions, h.parts.skin, [nearestVertex(h, lm.cornerR)]);
+  const dU = skinDistance(h, [lm.upperLip]);
+  const dL = skinDistance(h, [lm.lowerLip]);
+  const dCL = skinDistance(h, [lm.cornerL]);
+  const dCR = skinDistance(h, [lm.cornerR]);
 
   const T = lm.tmj, C = lm.chin;
   const cornerY = (lm.cornerL[1] + lm.cornerR[1]) / 2;
@@ -143,11 +160,11 @@ export function autoRig(h: HeadMesh, lm: Landmarks, opts: Partial<WeightOpts> = 
   /** behind the corners the jaw's upper edge runs from the corners back to just under the TMJ */
   const jawLineY = (x: number) => {
     const u = Math.max(0, Math.min(1, (cornerX - x) / (cornerX - T[0])));
-    return cornerY + u * (T[1] - 1.5 - cornerY);
+    return cornerY + u * (T[1] - 1.5 * k0 - cornerY);
   };
   /** the mandible's lower border, from under the chin back to the jaw's angle below the TMJ */
-  const chinLow: [number, number] = [C[0], C[1] - 1.2];
-  const gonion: [number, number] = [T[0] + 0.4, T[1] - 6.5];
+  const chinLow: [number, number] = [C[0], C[1] - 1.2 * k0];
+  const gonion: [number, number] = [T[0] + 0.4 * k0, T[1] - 6.5 * k0];
   const borderY = (x: number) => {
     const u = Math.max(0, Math.min(1, (chinLow[0] - x) / (chinLow[0] - gonion[0])));
     return chinLow[1] + u * (gonion[1] - chinLow[1]);
@@ -182,7 +199,7 @@ export function autoRig(h: HeadMesh, lm: Landmarks, opts: Partial<WeightOpts> = 
     const p = h.positions[i];
     const w = new Array<number>(BONES.length).fill(0);
     const part = partOf[i];
-    if (part === "upperTeeth" || part === "eyeL" || part === "eyeR") w[B.Head] = 1;
+    if (part === "upperTeeth" || part === "eyeL" || part === "eyeR" || part === "rigid") w[B.Head] = 1;
     else if (part === "lowerTeeth") w[B.Jaw] = 1;
     else if (part === "tongue") {
       // project onto each segment; take the nearest, blend its two joints by where along it
@@ -218,11 +235,11 @@ export function autoRig(h: HeadMesh, lm: Landmarks, opts: Partial<WeightOpts> = 
 
       // the jaw: the lower side, in front of the TMJ, under the jaw line behind the corners, fading
       // out below the mandible's border into the neck
-      let jaw = lower * smoothstep(T[0] - 0.5, T[0] + 1.5, p[0]);
-      if (p[0] < cornerX) jaw *= smoothstep(-0.3, 0.9, jawLineY(p[0]) - p[1]);
+      let jaw = lower * smoothstep(T[0] - 0.5 * k0, T[0] + 1.5 * k0, p[0]);
+      if (p[0] < cornerX) jaw *= smoothstep(-0.3 * k0, 0.9 * k0, jawLineY(p[0]) - p[1]);
       jaw *= smoothstep(-o.neckFade, 0, p[1] - borderY(p[0]));
       w[B.Jaw] = (1 - lips) * jaw;
-      const larynx = p[0] > lm.larynx[0] - 2.5 ? Math.exp(-((dist(p, lm.larynx) / o.larynxRadius) ** 2)) : 0;
+      const larynx = p[0] > lm.larynx[0] - 2.5 * k0 ? Math.exp(-((dist(p, lm.larynx) / o.larynxRadius) ** 2)) : 0;
       w[B.Larynx] = Math.max(0, 1 - lips - w[B.Jaw]) * larynx;
       w[B.Head] = Math.max(0, 1 - lips - w[B.Jaw] - w[B.Larynx]);
     }

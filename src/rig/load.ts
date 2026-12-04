@@ -8,9 +8,9 @@ import { makehumanLandmarks, type Landmarks } from "./landmarks.ts";
 
 const RACES = ["african", "asian", "caucasian"];
 
-export function loadMakeHumanHead(dir = "data/makehuman"): { head: HeadMesh; landmarks: Landmarks } {
+export function loadMakeHumanHead(dir = "data/makehuman", gender: "male" | "female" = "male"): { head: HeadMesh; landmarks: Landmarks } {
   const mesh = parseObj(readFileSync(join(dir, "base.obj"), "utf8"));
-  for (const r of RACES) applyTarget(mesh.v, readFileSync(join(dir, `targets/macrodetails/${r}-male-young.target`), "utf8"), 1 / RACES.length);
+  for (const r of RACES) applyTarget(mesh.v, readFileSync(join(dir, `targets/macrodetails/${r}-${gender}-young.target`), "utf8"), 1 / RACES.length);
   const head = extractHead(mesh);
   const smile = readFileSync(join(dir, "targets/expression/mouth-corner-puller.target"), "utf8");
   return { head, landmarks: makehumanLandmarks(head, smile) };

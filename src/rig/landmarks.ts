@@ -28,6 +28,18 @@ export interface Landmarks {
   tongue: V3[];
 }
 
+/** TMJ to stomion on the MakeHuman test head (cm): the yardstick for a head's size and units. */
+export const REF_TMJ_STOMION = 10.3;
+
+/**
+ * How big a head is against the test head: about 1 for an adult modelled in centimetres, 0.01 in
+ * metres, 100 in millimetres... Every distance the rig uses is multiplied by it, so a head can come
+ * in any units.
+ */
+export function headScale(lm: Pick<Landmarks, "tmj" | "stomion">): number {
+  return Math.hypot(lm.stomion[0] - lm.tmj[0], lm.stomion[1] - lm.tmj[1]) / REF_TMJ_STOMION;
+}
+
 /** Skin vertices within `dz` of the midline. */
 function midline(h: HeadMesh, dz = 0.2): V3[] {
   const skin = new Set(h.parts.skin);

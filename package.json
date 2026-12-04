@@ -8,7 +8,7 @@
     "chimera:wasm": "cd vendor/chimera && bun install && bun run wasm",
     "export:build": "cd crates/chimera-export && cargo build --release",
     "test": "bun test ./tests/",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p viewer",
     "eval": "bun tools/eval-arctic.ts",
     "viewer": "vite --config viewer/vite.config.ts --host 127.0.0.1",
     "video": "bun tools/record-video.ts",
@@ -27,6 +27,7 @@
     "@types/react-dom": "19.3.0",
     "@types/three": "0.186.0",
     "@vitejs/plugin-react": "6.2.1",
+    "gltf-validator": "^2.0.0-dev.3.10",
     "playwright-core": "1.64.1",
     "typescript": "7.0.2",
     "vite": "8.3.6"

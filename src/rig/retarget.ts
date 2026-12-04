@@ -15,7 +15,7 @@
 import { B, BONES, type Rig } from "./autorig.ts";
 import type { Controls } from "./controls.ts";
 import { applySim, applySimVec, type P2, type Similarity } from "./fit.ts";
-import type { Landmarks } from "./landmarks.ts";
+import { headScale, type Landmarks } from "./landmarks.ts";
 import type { HeadMesh, V3 } from "./makehuman.ts";
 
 /** A bone's pose in head space: position (cm) and turn about the head's side axis z (radians). */
@@ -39,6 +39,8 @@ export interface Retarget {
   lm: Landmarks;
   rig: Rig;
   tongue: TongueJoint[];
+  /** the head's size and units against the test head's (see headScale) */
+  k: number;
   /** the mouth's width at CHIMERA's rest, cm (CHIMERA scale) */
   restWidth: number;
   bodyLipWidth: number;
@@ -73,17 +75,19 @@ function along(c: P2[], L: number[], back: number, span = 0.5): { p: P2; angle: 
 
 export function makeRetarget(h: HeadMesh, lm: Landmarks, rig: Rig, rest: Controls, sim: Similarity, restLipWidth: number, bodyLipWidth: number, cornerGain = 0.8): Retarget {
   // the tongue's midline top surface on the head, to measure each joint's depth under it
-  const mid = [...new Set(h.parts.tongue)].map((i) => h.positions[i]).filter((p) => Math.abs(p[2]) < 0.35);
+  const k = headScale(lm);
+  const midZ = (lm.cornerL[2] + lm.cornerR[2]) / 2;
+  const mid = [...new Set(h.parts.tongue)].map((i) => h.positions[i]).filter((p) => Math.abs(p[2] - midZ) < 0.35 * k);
   const chain = lm.tongue;
   const tongue: TongueJoint[] = chain.map((j, k) => {
     let back = 0;
     for (let m = k; m < chain.length - 1; m++) back += Math.hypot(chain[m + 1][0] - chain[m][0], chain[m + 1][1] - chain[m][1]);
-    const near = mid.filter((p) => Math.abs(p[0] - j[0]) < 0.45);
+    const near = mid.filter((p) => Math.abs(p[0] - j[0]) < 0.45 * k);
     const depth = near.length ? Math.max(0, Math.max(...near.map((p) => p[1])) - j[1]) : 0;
     const a = chain[Math.min(k, chain.length - 2)], b = chain[Math.min(k, chain.length - 2) + 1];
     return { back, depth, restAngle: Math.atan2(b[1] - a[1], b[0] - a[0]) };
   });
-  return { sim, rest, lm, rig, tongue, restWidth: mouthWidth(restLipWidth, bodyLipWidth), bodyLipWidth, cornerGain };
+  return { sim, rest, lm, rig, tongue, k, restWidth: mouthWidth(restLipWidth, bodyLipWidth), bodyLipWidth, cornerGain };
 }
 
 const add = (p: V3, d: P2, dz = 0): V3 => [p[0] + d.x, p[1] + d.y, p[2] + dz];
@@ -108,7 +112,7 @@ export function pose(r: Retarget, c: Controls): BonePose[] {
   const surf = c.tongue.map((p) => applySim(sim, p));
   const L = backLengths(surf);
   r.tongue.forEach((j, k) => {
-    const { p, angle } = along(surf, L, j.back);
+    const { p, angle } = along(surf, L, j.back, 0.5 * r.k);
     // into the tongue: the forward tangent turned clockwise
     const n = { x: Math.sin(angle), y: -Math.cos(angle) };
     out[B["Tongue1"] + k] = { t: [p.x + j.depth * n.x, p.y + j.depth * n.y, lm.tongue[k][2]], rz: angle - j.restAngle };

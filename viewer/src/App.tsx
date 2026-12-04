@@ -8,7 +8,11 @@
  * - `character`: the exported, auto-rigged character (out/character/<id>.glb) playing the line:
  *   a three-quarter view and a cutaway with CHIMERA's vocal tract drawn over the cut.
  * - `rig`: the auto-rig's skin weights and bones, the line playing silently on a loop.
- * - `title`, `end`, `title2`, `end2`: the video's cards (proof test 1, milestone 2).
+ * - `title`, `end`, `title2`, `end2`, `title3`, `end3`: the video's cards (proof test 1, milestones 2 and 3).
+ * - `rigger`: rig any head in the browser (viewer/src/rigger/Rigger.tsx).
+ *
+ * `&glb=<url>` plays another exported head in the `character` and `rig` modes (a head the rigger
+ * exported, served from out/rigged at /rigged/).
  *
  * `?capture` hands the clock to the video recorder (tools/record-video.ts).
  */
@@ -28,9 +32,10 @@ import { readWav } from "../../src/core/wav.ts";
 import { AudioClock, captureClock, capturing, WallClock, type Clock } from "./clock.ts";
 import { Curves, type CurveTrack } from "./Curves.tsx";
 import { BONE_COLORS, CharacterView } from "./Character.tsx";
+import { Rigger } from "./rigger/Rigger.tsx";
 
-type Mode = "compare" | "aligned" | "chimera" | "character" | "rig" | "title" | "end" | "title2" | "end2";
-type CardKind = "title" | "end" | "title2" | "end2";
+type Mode = "compare" | "aligned" | "chimera" | "character" | "rig" | "title" | "end" | "title2" | "end2" | "title3" | "end3";
+type CardKind = "title" | "end" | "title2" | "end2" | "title3" | "end3";
 /** the rig shot's length (s): it loops the line silently */
 const RIG_SHOT = 7;
 
@@ -43,6 +48,22 @@ interface CharacterStats {
   bytes: number;
   rigMs: number;
   controlsMs: number;
+}
+
+/** one test head the rigger rigged (out/rigged/summary.json, from tools/rig-test-heads.ts) */
+interface RiggedRun {
+  label: string;
+  note: string;
+  line: string;
+  fitMm: number;
+  rigMs: number;
+  bakeMs: number;
+  exportMs: number;
+  bytes: number;
+  vertices: number;
+  meshes: number;
+  errors: number;
+  warnings: number;
 }
 
 interface Word {
@@ -178,16 +199,55 @@ function Transcript(props: { words: Word[]; segments: Segment[]; clock: Clock; a
 
 
 /** Title and result cards for the video (`?mode=title` / `?mode=end`). */
-function Card(props: { kind: CardKind; stats: EvalSummary | null; character: CharacterStats | null }) {
+function Card(props: { kind: CardKind; stats: EvalSummary | null; character: CharacterStats | null; rigged: RiggedRun[] | null }) {
   const dtw = props.stats?.["dtw"], lin = props.stats?.["linear"];
   const ms = (x?: number) => (x === undefined ? "…" : `${Math.round(x * 1000)} ms`);
   const pc = (x?: number) => (x === undefined ? "…" : `${Math.round(x * 100)}%`);
   useEffect(() => {
     if (window.__articurig) {
-      window.__articurig.ready = props.kind === "title" || props.kind === "title2" || (props.kind === "end" ? !!props.stats : !!props.character);
-      (window.__articurig as unknown as { duration: number }).duration = props.kind === "end2" ? 4.5 : 3.5;
+      const k = props.kind;
+      window.__articurig.ready = k === "title" || k === "title2" || k === "title3" || (k === "end" ? !!props.stats : k === "end3" ? !!props.rigged : !!props.character);
+      (window.__articurig as unknown as { duration: number }).duration = { title: 3.5, end: 3.5, title2: 3.5, end2: 4.5, title3: 4, end3: 5 }[k];
     }
-  }, [props.stats, props.character]);
+  }, [props.stats, props.character, props.rigged]);
+  if (props.kind === "title3")
+    return (
+      <div className="ar-card">
+        <div className="ar-card-mark">ArticuRig</div>
+        <div className="ar-card-sub">Milestone 3 · any head, rigged in the browser</div>
+        <ol className="ar-card-steps">
+          <li>Drop in a .glb head: any units, any mesh names, split however it was exported. Say which mesh is skin, teeth, tongue.</li>
+          <li>Click nine points. ArticuRig fits CHIMERA's anatomy to them, builds the 11 bones and every vertex's weights.</li>
+          <li>Pick a line: the motion is baked on and the .glb downloads with the head's own meshes and materials.</li>
+        </ol>
+      </div>
+    );
+  if (props.kind === "end3") {
+    const runs = props.rigged ?? [];
+    const clean = runs.length > 0 && runs.every((r) => r.errors === 0 && r.warnings === 0);
+    return (
+      <div className="ar-card">
+        <div className="ar-card-kicker">Result</div>
+        <div className="ar-card-sub">Three test heads, each rigged from nine clicks in the browser and baked with a line</div>
+        <div className="ar-card-stats ar-card-stats3">
+          {runs.map((r) => (
+            <div key={r.label}>
+              <span className="ar-big ar-good">{r.fitMm.toFixed(1)} mm</span>
+              <span>
+                {r.label}: CHIMERA's fit to the clicks · rigged, baked and written in {Math.round(r.rigMs + r.bakeMs + r.exportMs)} ms
+              </span>
+              <span className="ar-small">
+                {r.note} · {r.vertices.toLocaleString()} vertices, {r.meshes} meshes, {Math.round(r.bytes / 1024)} KB
+              </span>
+            </div>
+          ))}
+        </div>
+        <div className="ar-card-next">
+          {clean ? "Khronos glTF validator: 0 errors, 0 warnings on every file. " : ""}All three are MakeHuman heads in disguise: next, a character of yours · finer lips · check the files in Blender and Unity
+        </div>
+      </div>
+    );
+  }
   if (props.kind === "title2")
     return (
       <div className="ar-card">
@@ -269,6 +329,7 @@ function App() {
   const [error, setError] = useState<string | null>(null);
   const [stats, setStats] = useState<EvalSummary | null>(null);
   const [character, setCharacter] = useState<CharacterStats | null>(null);
+  const [rigged, setRigged] = useState<RiggedRun[] | null>(null);
   const [views, setViews] = useState(0);
   const needsViews = mode === "character" || mode === "rig" ? 2 : 0;
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -294,6 +355,11 @@ function App() {
       .then((r) => (r.ok ? r.json() : null))
       .then(setStats)
       .catch(() => {});
+    if (mode === "end3")
+      fetch("/rigged/summary.json")
+        .then((r) => (r.ok ? r.json() : null))
+        .then(setRigged)
+        .catch(() => {});
     if (mode === "end2")
       fetch(`/characters/${q.get("line") ?? "bdl_a0001"}.json`)
         .then((r) => (r.ok ? r.json() : null))
@@ -313,12 +379,13 @@ function App() {
     }
   }, [loaded, clock]);
 
-  if (isCard(mode)) return <Card kind={mode} stats={stats} character={character} />;
+  if (isCard(mode)) return <Card kind={mode} stats={stats} character={character} rigged={rigged} />;
   if (error) return <p className="ar-msg">Could not load: {error}</p>;
   if (!loaded) return <p className="ar-msg">Loading…</p>;
   const { line } = loaded;
   const actorClock = mode !== "chimera";
-  const glb = `/characters/${loaded.id}.glb`;
+  const other = q.get("glb");
+  const glb = other ?? `/characters/${loaded.id}.glb`;
   const viewReady = () => setViews((n) => n + 1);
   const words = mouthWordsOf(line.words, actorClock);
   const ownWords = mouthWordsOf(line.words, false);
@@ -329,6 +396,8 @@ function App() {
       ? { kicker: "Step 1 · the source", text: "CHIMERA says the line: its own voice, its own physically simulated motion" }
       : mode === "compare"
         ? { kicker: "Step 2 · real recording", text: "The actor's audio. Left: CHIMERA's motion on its own clock. Right: the same motion aligned by ArticuRig" }
+        : mode === "character" && other
+          ? { kicker: "Milestone 3 · any head", text: `${q.get("title") ?? "A head"} rigged in the browser from nine clicks, saying the actor's line` }
         : mode === "character"
           ? { kicker: "Milestone 2 · the character", text: "The exported .glb playing the actor's line: jaw, lips, tongue and larynx driven by CHIMERA" }
           : mode === "rig"
@@ -423,9 +492,10 @@ function speechSpan(segments: Segment[]): [number, number] {
 }
 
 function isCard(m: Mode): m is CardKind {
-  return m === "title" || m === "end" || m === "title2" || m === "end2";
+  return m === "title" || m === "end" || m === "title2" || m === "end2" || m === "title3" || m === "end3";
 }
 
 export function mount(root: HTMLElement): void {
-  createRoot(root).render(<App />);
+  const mode = new URLSearchParams(location.search).get("mode");
+  createRoot(root).render(mode === "rigger" ? <Rigger /> : <App />);
 }

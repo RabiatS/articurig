@@ -1,5 +1,41 @@
 # Status
 
+## 3 Dec 2026, milestone 3: any head, rigged in the browser
+
+The rigger (`?mode=rigger`) takes any head as a .glb, nine clicks and a line, and gives back a rigged, animated .glb with the head's own meshes and materials. It runs entirely in the browser; the same code runs in Bun for tests and from the command line.
+
+What exists:
+
+- `src/rig/import.ts`: a head's glTF meshes as the rig reads them. glTF world → head space, each mesh compacted to the vertices its triangles use, a role per mesh (skin, teeth, upper/lower teeth, tongue, or rigid for eyes, brows, hair) guessed from mesh and material names, one teeth mesh split into arches by height, and a weld map so distances along the skin cross UV seams and split meshes.
+- `src/rig/clicks.ts`: landmarks from nine clicks (upper lip, lower lip, both corners, chin, jaw hinge on the cheek, larynx, tongue tip, tongue back). Midline points are snapped to the face's front on the plane halfway between the corners, the stomion is found between the lips, the TMJ comes in from the cheek, the chin goes back into the bone, and the tongue's four joints are spread at the middle of its thickness.
+- `src/rig/anyhead.ts`, `anatomy.ts`, `bake.ts`: the pipeline with no three.js and no Node imports: rig from clicks, every input vertex's skin weights, the baked line as glTF channels. The rig is now unit-free: every length scales with the head's size (TMJ to stomion), so a head in metres, centimetres or anything else rigs the same.
+- `viewer/src/rigger/`: the page. Load (drop, open, or a test head), a role per mesh, the nine points with the camera moving to each (front for the lips, the side for the jaw hinge, a midline cut for the tongue), then Rig and animate: the weights painted by bone, a preview that plays the downloaded file itself with the line's audio, and Download. three's GLTFExporter writes the .glb: the person's meshes as skinned meshes at the scene root, world transforms baked in, materials and UVs kept, morph targets carried.
+- `tools/make-test-heads.ts`: three plain test heads with their clicks (`out/heads`): the milestone 2 male in metres with a mesh per part; a female head stored in centimetres under a 0.01 node with both arches in one teeth mesh; the female subdivided to 20,046 vertices, in centimetres, off the origin, its skin split down the middle so a seam runs through the lips.
+- `tools/rig-head.ts` (the rigger driven from the command line through `window.__rigger`), `tools/rig-test-heads.ts`, `tools/validate-glb.ts` (Khronos glTF validator), `tools/snap.ts --query`, recorder shots with a query (`mode:line:query`), cards `title3`/`end3`. The character view now plays any head's file (its units, midline and CHIMERA body come from the file).
+
+Verified:
+
+- `bun run test`: 26 pass (9 new: role guessing, welding, splitting teeth, glTF to head space, plain GLB layout, clip plan, and on the MakeHuman head: clicks give back the automatic landmarks, a head in metres and in centimetres rigs to the same weights within 0.001, a seam through the lips changes the lip and jaw weights by under 0.05). `bun run typecheck`: clean, and now covers the viewer.
+- Click rules against the automatic landmarks: lips, corners and larynx within 0.5 mm, stomion 1.1 mm, TMJ 2 mm, chin 3 mm. The fit from clicks (1.9 mm) equals the automatic one.
+- All three test heads rigged through the browser page: CHIMERA fitted to 3.1, 3.2 and 1.9 mm; rigged, baked and written in 86 to 136 ms.
+- Khronos glTF validator: 0 errors, 0 warnings, 0 infos on all 14 files (3 rigger exports, the 8 milestone 2 characters, 3 test heads). It first flagged skinned meshes under a parent node, so both writers now put them at the scene root.
+- In Chrome: loaded the rigger, placed a point with a pointer event, used the test clicks, rigged, previewed the exported file with audio, no console errors. Full-size stills of the female, dense and male heads speaking; the male rigged from clicks matches the milestone 2 file.
+- Video: [updates/2026-12-03-milestone-3-any-head.mp4](../updates/2026-12-03-milestone-3-any-head.mp4) (31 s, 1280x720, with sound), checked frame by frame.
+
+Not verified yet:
+
+- Every test head is MakeHuman underneath. No head from another source has been rigged.
+- Nobody has marked the nine points by hand yet. Picking works (tested with a scripted pointer event; the browser pane's screenshot coordinates don't match its page, so clicking through the pane wasn't a fair test), but how easy each point is to hit by hand is untested.
+- Heads must stand upright facing +Z (glTF's convention); there is no turn control. A head with no teeth or tongue isn't handled.
+- Untested paths: textured heads (GLTFExporter re-encodes textures as PNG), morph targets, input meshes that already have a skeleton (taken in their bind pose; their skeleton is dropped).
+- Still not opened in Blender or Unity.
+
+Next:
+
+1. Rabiat's verdict on the video.
+2. A head that isn't MakeHuman: one of Rabiat's characters, or a CC0 head with a mouth interior.
+3. Open the exported files in Blender and Unity (glTFast).
+
 ## 3 Dec 2026, milestone 2: an auto-rigged character, exported as glTF
 
 Built the rig, the retarget and the export together: a realistic head is rigged from nine landmarks, CHIMERA's aligned motion is baked onto its bones, and it comes out as one .glb.

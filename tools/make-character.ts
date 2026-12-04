@@ -5,14 +5,15 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { sampleTrack, type ArticTrack } from "../src/core/line.ts";
+import type { ArticTrack } from "../src/core/line.ts";
 import { autoRig, BONES, B } from "../src/rig/autorig.ts";
-import { controlsTrack, loadChimera, speechWeight, type BodyName } from "../src/rig/chimera.ts";
-import { fitSimilarity } from "../src/rig/fit.ts";
-import { writeGlb } from "../src/rig/gltf.ts";
+import { loadChimera, type BodyName } from "../src/rig/chimera.ts";
+import { bakeLine, fitHead } from "../src/rig/bake.ts";
+import { toGltf, writeGlb } from "../src/rig/gltf.ts";
+import { headScale } from "../src/rig/landmarks.ts";
 import { loadMakeHumanHead } from "../src/rig/load.ts";
 import { headColors, PALETTE } from "../src/rig/look.ts";
-import { makeRetarget, pose } from "../src/rig/retarget.ts";
+import type { BonePose } from "../src/rig/retarget.ts";
 
 const args = new Map<string, string>();
 for (let i = 2; i < process.argv.length; i += 2) args.set(process.argv[i].replace(/^--/, ""), process.argv[i + 1]);
@@ -28,23 +29,14 @@ const tRig = performance.now();
 const line = lineDir ? JSON.parse(readFileSync(join(lineDir, "line.json"), "utf8")) : null;
 // CHIMERA's anatomy for the body the line was said with; the fit scales it to the head
 const ch = await loadChimera((line?.body as BodyName | undefined) ?? "male");
-const sim = fitSimilarity(ch.fitPoints, [lm.tmj, lm.stomion, lm.tongue[3], lm.upperLip, lm.lowerLip].map((p) => ({ x: p[0], y: p[1] })));
-const rt = makeRetarget(head, lm, rig, ch.rest, sim, ch.restLipWidth, ch.bodyLipWidth);
-
-let animation: { name: string; fps: number; frames: ReturnType<typeof pose>[] } | undefined;
+let animation: { name: string; fps: number; frames: BonePose[][] } | undefined;
 let title = "ArticuRig head";
+let sim = fitHead(ch, lm);
 if (line) {
-  const track: ArticTrack = line.articAligned;
   title = line.title ?? line.text ?? id;
-  // the mouth rests closed outside the spoken span
-  const segs: { a0: number; a1: number }[] = line.segments;
-  const onset = Math.min(...segs.map((s) => s.a0)), offset = Math.max(...segs.map((s) => s.a1));
-  const restVals = ch.restValues(track.keys);
-  const controls = controlsTrack(ch, track, fps, (tr, t) => {
-    const w = speechWeight(t, onset, offset);
-    return sampleTrack(tr, t).map((v, i) => restVals[i] + w * (v - restVals[i]));
-  });
-  animation = { name: id, fps, frames: controls.map((c) => pose(rt, c)) };
+  const baked = bakeLine(head, lm, rig, ch, { track: line.articAligned as ArticTrack, segments: line.segments }, fps);
+  sim = baked.sim;
+  animation = { name: id, fps, frames: baked.frames };
 }
 const tAnim = performance.now();
 
@@ -68,7 +60,9 @@ const glb = writeGlb({
     articurig: {
       title,
       source: "MakeHuman base mesh hm08 (CC0), CHIMERA vocal tract (MIT)",
+      body: ch.body,
       fit: { scale: sim.s, thetaDeg: (sim.theta * 180) / Math.PI, tx: sim.tx, ty: sim.ty, rmsCm: sim.rms },
+      view: { stomion: toGltf(lm.stomion), midX: toGltf(lm.stomion)[0], k: headScale(lm) },
       landmarksCm: lm,
     },
   },

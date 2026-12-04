@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # End to end on the CMU ARCTIC test lines: build the exporter, fetch the clips and the test head,
 # have CHIMERA say each line, align its motion to the recordings, score the alignment, and build the
-# rigged, animated character for each line (out/character). Add --video to also record the video
-# (starts the viewer if it isn't running).
+# rigged, animated character for each line (out/character), and write the rigger's test heads
+# (out/heads). Add --video to also rig the test heads in the browser (out/rigged) and record the
+# video (starts the viewer if it isn't running).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
@@ -24,6 +25,7 @@ for v in bdl slt; do
   done
 done
 bun tools/eval-arctic.ts --json out/eval.json | tee out/eval.txt | tail -6
+bun tools/make-test-heads.ts > /dev/null
 
 if [ "${1:-}" = "--video" ]; then
   started=""
@@ -32,6 +34,8 @@ if [ "${1:-}" = "--video" ]; then
     started=$!
     for _ in $(seq 50); do curl -fs -o /dev/null http://127.0.0.1:5320/lines/index.json && break; sleep 0.2; done
   fi
+  # the rigger's test heads, rigged through the browser and checked with the Khronos validator
+  bun tools/rig-test-heads.ts > /dev/null
   bun tools/record-video.ts "${@:2}"
   [ -n "$started" ] && kill "$started"
 fi

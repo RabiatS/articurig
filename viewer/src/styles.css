@@ -331,3 +331,254 @@ body,
   background: linear-gradient(to top, var(--console) 30%, transparent);
   pointer-events: none;
 }
+
+/* The rigger (?mode=rigger) */
+.rg-body {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  gap: 16px;
+  min-height: 0;
+}
+
+.rg-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+  min-height: 0;
+  padding-right: 4px;
+}
+
+.rg-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-top: 1px solid var(--frame);
+  padding-top: 10px;
+}
+
+.rg-sec h3 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--label);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rg-sec h3 i {
+  font-style: normal;
+  color: var(--amber);
+  width: 16px;
+}
+
+.rg-count {
+  margin-left: auto;
+  color: var(--label-quiet);
+  font-variant-numeric: tabular-nums;
+}
+
+.rg-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.rg-file input {
+  display: none;
+}
+
+.rg-file,
+.rg-download {
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.rg-note,
+.rg-stats,
+.rg-busy,
+.rg-error {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--label-quiet);
+}
+
+.rg-stats b {
+  color: var(--green);
+  font-weight: 600;
+}
+
+.rg-busy {
+  color: var(--amber);
+}
+
+.rg-error {
+  color: var(--red);
+}
+
+.rg-parts {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.rg-parts td {
+  padding: 3px 4px 3px 0;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 120px;
+}
+
+.rg-parts .rg-num {
+  color: var(--label-quiet);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  padding-right: 10px;
+}
+
+.rg-panel select {
+  background: #000;
+  color: var(--ink);
+  border: 1px solid var(--frame);
+  font: inherit;
+  font-size: 12.5px;
+  padding: 2px 4px;
+  width: 100%;
+}
+
+.rg-form {
+  display: grid;
+  gap: 6px;
+}
+
+.rg-form label {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  align-items: center;
+  font-size: 12.5px;
+  color: var(--label);
+}
+
+.rg-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.rg-steps li {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: center;
+  font-size: 13px;
+  padding: 3px 6px;
+  color: var(--label-quiet);
+  border-left: 2px solid transparent;
+  transition: color 160ms ease-out, border-color 160ms ease-out, background-color 160ms ease-out;
+}
+
+.rg-steps li b {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  opacity: 0.35;
+  transition: opacity 160ms ease-out, transform 160ms ease-out;
+}
+
+.rg-steps li[data-state="done"] {
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.rg-steps li[data-state="done"] b {
+  opacity: 1;
+}
+
+.rg-steps li[data-state="now"] {
+  color: var(--white);
+  border-left-color: var(--amber);
+  background: rgba(255, 179, 64, 0.07);
+}
+
+.rg-steps li[data-state="now"] b {
+  opacity: 1;
+  transform: scale(1.25);
+}
+
+.rg-steps li em {
+  grid-column: 2;
+  font-style: normal;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--label);
+  margin-top: 2px;
+}
+
+.rg-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 12px;
+  color: var(--label);
+}
+
+.rg-legend i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 5px;
+}
+
+.rg-main {
+  display: grid;
+  min-height: 0;
+  min-width: 0;
+}
+
+.rg-stage-wrap {
+  display: grid;
+  min-height: 0;
+}
+
+.rg-canvas {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+}
+
+.rg-preview {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 10px;
+  min-height: 0;
+}
+
+.rg-preview-heads {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  min-height: 0;
+}
+
+.rg-preview-foot {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rg-steps li,
+  .rg-steps li b {
+    transition: none;
+  }
+}

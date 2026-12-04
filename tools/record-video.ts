@@ -4,6 +4,9 @@
  *   bun tools/record-video.ts [--out out/video/proof-test-1.mp4] [--fps 30] [--size 1280x720]
  *     [--shots "title,chimera:bdl_a0001,compare:bdl_a0001,compare:slt_a0002,aligned:slt_a0015,end"]
  *
+ * A shot is `mode[:line[:query]]`; the query goes on the viewer's address as it is (for example
+ * `character:slt_a0001:glb=/rigged/female-slt_a0001.glb`, or `rigger::head=female&demo`).
+ *
  * Needs the viewer running (bun run viewer) and Google Chrome. Each shot opens the viewer with
  * `?capture`, which hands the playhead to this script; the page's clock (performance.now and
  * requestAnimationFrame) is replaced so every frame advances exactly 1/fps however long it takes
@@ -73,11 +76,11 @@ await ctx.addInitScript(VIRTUAL_TIME);
 
 const parts: string[] = [];
 for (const [n, shot] of shots.entries()) {
-  const [mode, line] = shot.split(":");
+  const [mode, line, query] = shot.split(":");
   const page = await ctx.newPage();
   page.on("console", (m) => m.type() === "error" && console.error(`  [page] ${m.text()}`));
   page.on("pageerror", (e) => console.error(`  [page error] ${e.message}`));
-  const url = `${base}?capture&mode=${mode}${line ? `&line=${line}` : ""}`;
+  const url = `${base}?capture&mode=${mode}${line ? `&line=${line}` : ""}${query ? `&${query}` : ""}`;
   await page.goto(url);
   // let the page load and mount, stepping its clock (it only moves when we step it)
   for (let i = 0; i < 400; i++) {
@@ -91,8 +94,8 @@ for (const [n, shot] of shots.entries()) {
   for (let i = 0; i < 90; i++) await page.evaluate(() => (window as unknown as { __step(ms: number): void }).__step(1000 / 60));
   await page.waitForTimeout(300);
 
-  // cards and the rig shot are silent
-  const card = !line || mode === "rig";
+  // cards, the rig shot and the rigger's demo are silent
+  const card = !line || mode === "rig" || mode === "rigger";
   const total = card ? duration : LEAD + duration + TAIL;
   const frames = Math.round(total * fps);
   const dir = join(work, `shot${n}`);

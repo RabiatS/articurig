@@ -9,6 +9,9 @@
  *   tract (tongue, lips, airway walls) drawn over the cut on the same clock: the physics model the
  *   character's tongue and jaw are following.
  * - `weights` / `weights-cut`: the auto-rig's skin weights painted by bone, with the bones shown.
+ *
+ * Any head the rigger exported plays here too: the file's `extras.articurig.view` says where its
+ * mouth and midline are and how big it is (its units are its own: metres, centimetres...).
  */
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
@@ -24,6 +27,7 @@ import type { HumanArtic } from "@chimera/wasm/types.ts";
 import { sampleTrack, type ArticTrack } from "../../src/core/line.ts";
 import { REST_OVERRIDES, speechWeight } from "../../src/rig/controls.ts";
 import type { Clock } from "./clock.ts";
+import { capKey, capped } from "./caps.ts";
 
 export type CharacterViewKind = "front" | "cutaway" | "weights" | "weights-cut";
 
@@ -68,20 +72,6 @@ interface Props {
 /** the most points an overlay line takes */
 const MAX_POINTS = 160;
 
-/** the cut faces' colours (sRGB) */
-const CAP: Record<string, [number, number, number]> = { Skin: [0.46, 0.2, 0.18], Tongue: [0.62, 0.25, 0.28], Teeth: [0.86, 0.83, 0.76], Eyes: [0.8, 0.78, 0.75] };
-
-function capped(m: THREE.MeshStandardMaterial, name: string): void {
-  const c = CAP[name] ?? CAP.Skin;
-  m.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace(
-      "#include <dithering_fragment>",
-      `#include <dithering_fragment>
-      if (!gl_FrontFacing) gl_FragColor = vec4(${c.map((x) => x.toFixed(3)).join(", ")}, 1.0);`,
-    );
-  };
-  m.customProgramCacheKey = () => `cap-${name}`;
-}
 
 export function CharacterView(props: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -116,6 +106,8 @@ export function CharacterView(props: Props) {
     let action: THREE.AnimationAction | null = null;
     let target = new THREE.Vector3(0, 0.74, 0.11);
     let fit: Fit | null = null;
+    /** the head's size (1: an adult in metres) and its midline's x */
+    let k = 1, midX = 0;
     const boneDots: { bone: THREE.Object3D; dot: THREE.Mesh }[] = [];
     let disposed = false;
 
@@ -142,23 +134,37 @@ export function CharacterView(props: Props) {
       add("#fbbf24", 2.2, 0.95, (f) => f.upperLip);
       add("#fbbf24", 2.2, 0.95, (f) => f.lowerLip);
     }
-    const model = props.track ? getModel(PRESETS[(props.body as keyof typeof PRESETS) ?? "male"] ?? PRESETS.male, 48000) : null;
+    // CHIMERA's body for the overlay: the one the file was fitted with, else the line's
+    const bodyModel = (b?: string) => getModel(PRESETS[(b as keyof typeof PRESETS) ?? "male"] ?? PRESETS.male, 48000);
+    let model = props.track ? bodyModel(props.body) : null;
 
     new GLTFLoader().load(
       props.glb,
       (gltf) => {
         if (disposed) return;
-        const extras = (gltf.asset as { extras?: { articurig?: { fit: Fit; landmarksCm: Record<string, number[]> } } }).extras?.articurig;
+        type View = { stomion: number[]; midX: number; k: number };
+        const extras = (gltf.asset as { extras?: { articurig?: { fit: Fit; landmarksCm: Record<string, number[]>; view?: View; body?: string } } }).extras?.articurig;
         fit = extras?.fit ?? null;
-        const st = extras?.landmarksCm?.stomion;
-        if (st) target = new THREE.Vector3(0, st[1] / 100 + (cut ? 0.004 : 0.036), st[0] / 100 - (cut ? 0.035 : 0.055));
+        if (model && extras?.body) model = bodyModel(extras.body);
+        const lmSt = extras?.landmarksCm?.stomion;
+        const st = extras?.view?.stomion ?? (lmSt ? [-lmSt[2] / 100, lmSt[1] / 100, lmSt[0] / 100] : null);
+        k = extras?.view?.k ?? 1;
+        midX = extras?.view?.midX ?? 0;
+        plane.constant = -midX;
+        camera.near = 0.01 * k;
+        camera.far = 10 * k;
+        camera.updateProjectionMatrix();
+        inside.distance = 0.4 * k;
+        if (st) target = new THREE.Vector3(midX, st[1] + k * (cut ? 0.004 : 0.036), st[2] - k * (cut ? 0.035 : 0.055));
         gltf.scene.traverse((o) => {
           const mesh = o as THREE.SkinnedMesh;
           if (!mesh.isMesh) return;
           mesh.frustumCulled = false;
-          const src = mesh.material as THREE.MeshStandardMaterial;
+          const role = mesh.userData.articurigRole as string | undefined;
+          const srcs = (Array.isArray(mesh.material) ? mesh.material : [mesh.material]) as THREE.MeshStandardMaterial[];
+          const src = srcs[0];
           // the eyeballs sit to the sides, out of a midline cut: seen from inside the shell they only confuse
-          if (cut && src.name === "Eyes") mesh.visible = false;
+          if (cut && (src.name === "Eyes" || role === "rigid")) mesh.visible = false;
           let m: THREE.MeshStandardMaterial;
           if (weightsView) {
             const geo = mesh.geometry;
@@ -175,20 +181,23 @@ export function CharacterView(props: Props) {
             mesh.geometry.setAttribute("color", new THREE.BufferAttribute(col, 3));
             m = new THREE.MeshStandardMaterial({ name: src.name, vertexColors: true, roughness: 0.7, side: THREE.DoubleSide });
           } else m = src.clone();
-          m.side = THREE.DoubleSide;
-          if (cut) {
-            m.clippingPlanes = [plane];
-            capped(m, src.name);
+          const ms = weightsView ? [m] : srcs.map((x, i) => (i === 0 ? m : x.clone()));
+          for (const x of ms) {
+            x.side = THREE.DoubleSide;
+            if (cut) {
+              x.clippingPlanes = [plane];
+              capped(x, capKey(role, x.name));
+            }
           }
-          mesh.material = m;
+          mesh.material = Array.isArray(mesh.material) && !weightsView ? ms : ms[0];
         });
         if (weightsView) {
           gltf.scene.traverse((o) => {
             const b = o as THREE.Bone;
             if (!b.isBone || b.name === "Head") return;
-            const dot = new THREE.Mesh(new THREE.SphereGeometry(0.0022, 16, 12), new THREE.MeshBasicMaterial({ color: BONE_COLORS[b.name] ?? "#fff", depthTest: false }));
+            const dot = new THREE.Mesh(new THREE.SphereGeometry(0.0022 * k, 16, 12), new THREE.MeshBasicMaterial({ color: BONE_COLORS[b.name] ?? "#fff", depthTest: false }));
             dot.renderOrder = 11;
-            const ring = new THREE.Mesh(new THREE.SphereGeometry(0.0032, 16, 12), new THREE.MeshBasicMaterial({ color: "#0b0f17", depthTest: false }));
+            const ring = new THREE.Mesh(new THREE.SphereGeometry(0.0032 * k, 16, 12), new THREE.MeshBasicMaterial({ color: "#0b0f17", depthTest: false }));
             ring.renderOrder = 10;
             dot.add(ring);
             scene.add(dot);
@@ -238,11 +247,11 @@ export function CharacterView(props: Props) {
       // camera
       let az = cut ? -Math.PI / 2 : -0.5;
       if (orbit) az = (cut ? -Math.PI / 2 : -0.75) + (cut ? 0.25 : 1.0) * Math.sin((t / orbit) * Math.PI * 2) * 0.5;
-      const dist = cut ? 0.62 : 0.6;
+      const dist = (cut ? 0.62 : 0.6) * k;
       const el = cut ? 0.02 : 0.1;
       camera.position.set(target.x + dist * Math.sin(az) * Math.cos(el), target.y + dist * Math.sin(el), target.z + dist * Math.cos(az) * Math.cos(el));
       camera.lookAt(target);
-      inside.position.set(-0.05, target.y, target.z);
+      inside.position.set(midX - 0.05 * k, target.y, target.z);
       for (const { bone, dot } of boneDots) bone.getWorldPosition(dot.position);
       if (overlay.length && model && track && fit) {
         const tt = loop && action ? t % (action.getClip().duration + 0.6) : t;
@@ -259,7 +268,7 @@ export function CharacterView(props: Props) {
           let prev: [number, number, number] | null = null;
           pts.forEach((p, i) => {
             const hx = fit!.scale * (c * p.x - s * p.y) + fit!.tx, hy = fit!.scale * (s * p.x + c * p.y) + fit!.ty;
-            const q: [number, number, number] = [-0.003, hy / 100, hx / 100];
+            const q: [number, number, number] = [midX - 0.003 * k, hy / 100, hx / 100];
             if (prev) a.set([...prev, ...q], 6 * (i - 1));
             prev = q;
           });

@@ -2,9 +2,9 @@
  * How the test head is coloured: skin, the lips' red, the mouth's darker lining, eyes with an iris.
  * Vertex colours (linear RGB) that multiply each material's colour.
  */
-import { surfaceDistance, smoothstep, type Rig } from "./autorig.ts";
+import { smoothstep, surfaceDistance, type Rig } from "./autorig.ts";
 import { vertexNormals } from "./gltf.ts";
-import type { Landmarks } from "./landmarks.ts";
+import { headScale, type Landmarks } from "./landmarks.ts";
 import type { HeadMesh, V3 } from "./makehuman.ts";
 
 type RGB = [number, number, number];
@@ -31,12 +31,16 @@ export function headColors(h: HeadMesh, lm: Landmarks, rig: Rig): RGB[] {
   const skin = [...new Set(h.parts.skin)];
   const side = rig.surface.side;
   const halfW = Math.abs(lm.cornerL[2] - lm.cornerR[2]) / 2;
+  const k = headScale(lm);
+  const weld = h.weld;
 
   // the lips' seam: skin vertices on one side with a vertex of the other side within 2.5 mm, in the
   // mouth's width
-  const near = skin.filter((i) => Math.abs(P[i][2]) < halfW * 1.05 && Math.hypot(P[i][0] - lm.stomion[0], P[i][1] - lm.stomion[1]) < 2.2);
-  const seam = near.filter((i) => near.some((j) => (side[i] < 0.5) !== (side[j] < 0.5) && Math.hypot(P[i][0] - P[j][0], P[i][1] - P[j][1], P[i][2] - P[j][2]) < 0.25));
-  const dSeam = surfaceDistance(P, h.parts.skin, seam);
+  const midZ = (lm.cornerL[2] + lm.cornerR[2]) / 2;
+  const near = skin.filter((i) => Math.abs(P[i][2] - midZ) < halfW * 1.05 && Math.hypot(P[i][0] - lm.stomion[0], P[i][1] - lm.stomion[1]) < 2.2 * k);
+  const seam = near.filter((i) => near.some((j) => (side[i] < 0.5) !== (side[j] < 0.5) && Math.hypot(P[i][0] - P[j][0], P[i][1] - P[j][1], P[i][2] - P[j][2]) < 0.25 * k));
+  const dW = surfaceDistance(P, weld ? h.parts.skin.map((i) => weld[i]) : h.parts.skin, weld ? seam.map((i) => weld[i]) : seam);
+  const dSeam = weld ? Float64Array.from(P, (_, i) => dW[weld[i]]) : dW;
 
   // the mouth's lining: skin facing the middle of the mouth from inside it
   const c = lm.tongue[1];
@@ -44,10 +48,10 @@ export function headColors(h: HeadMesh, lm: Landmarks, rig: Rig): RGB[] {
     const p = P[i], nn = normals[i];
     const toC = [c[0] - p[0], c[1] - p[1], c[2] - p[2]];
     const dc = Math.hypot(...toC);
-    const inside = dc < 5.5 && p[0] < lm.stomion[0] - 0.25 && (nn[0] * toC[0] + nn[1] * toC[1] + nn[2] * toC[2]) / dc > 0.1;
+    const inside = dc < 5.5 * k && p[0] < lm.stomion[0] - 0.25 * k && (nn[0] * toC[0] + nn[1] * toC[1] + nn[2] * toC[2]) / dc > 0.1;
     // the vermilion: about 9 mm deep at the middle, narrowing to nothing at the corners
-    const lat = Math.min(1, Math.abs(p[2]) / halfW);
-    const depth = 0.15 + 0.8 * Math.sqrt(Math.max(0, 1 - lat * lat));
+    const lat = Math.min(1, Math.abs(p[2] - midZ) / halfW);
+    const depth = k * (0.15 + 0.8 * Math.sqrt(Math.max(0, 1 - lat * lat)));
     const red = 1 - smoothstep(depth * 0.7, depth, dSeam[i]);
     colors[i] = inside ? PALETTE.lining : mix(PALETTE.skin, PALETTE.lips, red);
   }

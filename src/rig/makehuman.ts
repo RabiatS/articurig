@@ -52,7 +52,8 @@ export function applyTarget(v: V3[], text: string, weight: number): void {
 /** MakeHuman decimetres → head cm (x forward, y up, z right). */
 export const toCm = ([x, y, z]: V3): V3 => [z * 10, y * 10, -x * 10];
 
-export type PartName = "skin" | "upperTeeth" | "lowerTeeth" | "tongue" | "eyeL" | "eyeR";
+/** `rigid`: anything that just rides the head (eyes, brows, lashes, hair) on an imported head */
+export type PartName = "skin" | "upperTeeth" | "lowerTeeth" | "tongue" | "eyeL" | "eyeR" | "rigid";
 
 export interface HeadMesh {
   /** vertex positions, cm */
@@ -65,6 +66,9 @@ export interface HeadMesh {
   cutY: number;
   /** each vertex's index in the full base mesh (to read MakeHuman targets) */
   source: number[];
+  /** for meshes split at UV seams: each vertex's first coincident vertex, so distances along the
+   *  surface cross the seams (none: every vertex is its own) */
+  weld?: Int32Array;
 }
 
 const PART_OF: Record<string, PartName> = {
@@ -100,7 +104,7 @@ export function extractHead(mesh: ObjMesh, cutAboveNeck = -4): HeadMesh {
   const remap = new Map<number, number>();
   const positions: V3[] = [];
   const source: number[] = [];
-  const parts: Record<PartName, number[]> = { skin: [], upperTeeth: [], lowerTeeth: [], tongue: [], eyeL: [], eyeR: [] };
+  const parts: Record<PartName, number[]> = { skin: [], upperTeeth: [], lowerTeeth: [], tongue: [], eyeL: [], eyeR: [], rigid: [] };
   const id = (i: number) => {
     let j = remap.get(i);
     if (j === undefined) {
