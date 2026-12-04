@@ -26,6 +26,8 @@ export interface Landmarks {
   larynx: V3;
   /** tongue joints from root to tip, along its middle */
   tongue: V3[];
+  /** the head has no tongue: the joints were placed along CHIMERA's rest tongue, fitted to the rest */
+  tongueFromChimera?: true;
 }
 
 /** TMJ to stomion on the MakeHuman test head (cm): the yardstick for a head's size and units. */

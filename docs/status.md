@@ -1,5 +1,56 @@
 # Status
 
+## 4 Dec 2026, milestone 4: for animators (their character, their line, their rig)
+
+Rabiat asked to look at how animators would use this and make it something they can use. Trying a Mixamo character (three.js's "Michelle") showed the gaps: FBX not accepted, no mouth interior so the tongue points couldn't be made, the export threw away her 65-joint skeleton, weights and clips, and only the bundled CMU lines could be said. All five steps of the plan are built (uncommitted).
+
+What exists:
+
+- Their line (`src/core/say.ts`, `src/core/alignLine.ts`, `viewer/src/rigger/voice.ts`): CHIMERA renders the script in the browser (a TypeScript port of the Rust exporter's loop over the wasm engine), then it is aligned to their recording (wav, mp3, m4a, aiff; decoded and trimmed in the page, up to 25 s of speech). Several takes at once, one script line each. `tools/align.ts` is now a thin wrapper.
+- Their rig kept (`buildMerged` in `viewer/src/rigger/export.ts`): a character with a skeleton keeps its skeleton, weights and clips. Ten face bones go under its head bone (found from the weights at the lips, walking up past jaw and mouth bones), each vertex's head share is split by our weights, and the line is a clip of its own on the face bones only. The preview can play one of their clips under the line, with a face cam riding the head bone.
+- More characters: no tongue mesh needed (seven clicks; the tongue's four joints placed along CHIMERA's rest tongue, the fit made on four points). FBX in (FBXLoader, Phong/Lambert turned into standard materials, textures that sit beside the file listed and left off), .glb out.
+- Animator controls in the rigger: frame rate 24/25/30/60 (default now 30), fewer keys (Ramer-Douglas-Peucker per channel within 0.5 mm and 0.5 degrees), mouth lead, smoothing, strength per group (jaw, lips, corners, tongue, larynx), every recording as its own clip, or the skeleton and clips alone. Re-bakes without re-marking.
+- Blend-shape characters (`src/rig/shapes.ts`, `buildShapes`): ARKit or viseme shapes (Oculus/Ready Player Me, VRChat, VRoid, VRM) found by name and driven directly, no clicks, nothing added to the file. ARKit weights come from CHIMERA's articulators frame by frame; visemes from the aligned sounds (a shape per sound, smoothstep crossfades), one key per sound when fewer keys are asked for. The camera finds the mouth from what the jaw-open shape moves.
+- Tools: `tools/make-shapes-heads.ts` (the male test head with ARKit or Oculus viseme shapes and a blink clip, `out/heads/male-arkit.glb`, `male-visemes.glb`); `tools/rig-head.ts` takes .fbx and, with no `--clicks`, drives a character's blend shapes. Character page: `&under=<clip>`, `&shapes=<set>`, `&glb2=` for two files side by side.
+
+Verified (4 Dec):
+
+- `bun run test`: 58 pass across 8 files (32 new). `say.test.ts`: the browser port matches the Rust exporter (same plan and words, articulators within the 1e-4 they're rounded to, audio within 16-bit rounding), and aligning in memory lands within 30 ms of the offline tool. `merge.test.ts`: the test head skinned onto a turned, scaled game rig moves exactly as ArticuRig's own rig (4395 of 4395 vertices checked), body still or moving. `notongue.test.ts`: tongue joints from seven clicks land 2.6 / 5.1 / 5.7 mm (tip) and 16 to 24 mm (back) from where a person clicked them on the three test heads. `bake-options.test.ts`: frame counts, reduced keys within tolerance (989 of 1470, 67%), strength 0 holds a group still, the lead shifts by exactly the set time. `shapes.test.ts`: detection per set, ARKit and viseme behaviour on a CMU line, the written file read back and played, the mouth found 3 mm from the clicked one.
+- `bun run typecheck` clean. `bun tools/eval-arctic.ts`: 23 ms median, 92% within 80 ms (unchanged; rerun because alignment moved into `alignLine.ts`).
+- Michelle (three.js's Mixamo example): 65 + 10 joints, SambaDance and TPose kept next to the line, validator 0 errors 0 warnings, stills and a video of her dancing while she talks. The Unity starter-assets mannequin FBX (read in place): 68 + 10 joints, its own Jaw kept as is (ours renamed AR_Jaw), its clip kept, 0 errors, 0 warnings, 3 infos.
+- A macOS `say` take (Samantha voice, .m4a and .mp3, not ARCTIC) lined up in the page: decode about 50 ms, CHIMERA about 1 s, alignment 95 ms. Two takes baked as two clips in one file; animation-only output has no meshes (0/0).
+- Blend shapes in Chrome: both synthetic heads detected (ARKit 10 of 15 shapes on skin, lower teeth and tongue; Oculus 15 of 15), animated through the page and through `tools/rig-head.ts`, validator 0/0 on all four files. Full-size stills: the lips shut for "p" and the lower lip tucks for "v" in both.
+- Videos: [their rig kept](../updates/2026-12-04-their-rig-kept.mp4) (4.4 s) and [blend shapes](../updates/2026-12-04-blend-shapes.mp4) (4.4 s), both 1280x720 with sound.
+
+Bugs found on the way:
+
+- Oculus viseme names (`viseme_PP`) never matched: the set's names weren't lower-cased like the mesh's. Caught by the new test, before any real Ready Player Me avatar was tried.
+- Michelle's skinned mesh under a transformed armature (Mixamo's 0.01 scale and turn) was transformed twice, in the rig input and the export: she came out at 1/100 size at the origin. Fixed with three's own skinning (`worldMap`).
+- A 143k-vertex FBX blew the stack: `push(...tris)` spreads every element as an argument. Replaced with loops.
+- GLTFLoader's scene is a Group, so the merged file's skinned meshes weren't at the root (validator warning); now a fresh Scene. Normal-mapped materials get tangents (another warning).
+- The face cam showed the back of Michelle's head while she danced: it now rides the head bone.
+
+Not verified yet:
+
+- No real ARKit or viseme asset (three.js's facecap.glb, a Ready Player Me avatar) and no FBX straight from Mixamo: each needs a download Rabiat okays. The head-size estimate for blend-shape characters (from how far the jaw-open shape spreads sideways) is calibrated on the synthetic head only.
+- ARKit key reduction is weak: a mesh's shapes share key times in glTF and speech moves them every frame, so 2% tolerance keeps about 85% of keys.
+- Still not opened in Blender, Unity or Unreal. Nobody has marked the points by hand.
+- A kept clip that animates the same blend shapes as the line is overridden by it while the line plays (glTF keys all of a mesh's weights together).
+
+Decisions:
+
+- Output stays .glb; no FBX writer. Maya users go through Blender or a glTF plugin.
+- A character with mouth blend shapes is driven through them by default; it can switch to marking points and adding bones. ARKit wins over visemes when jawOpen and two more mouth shapes are there.
+- Viseme "fewer keys" means one key per sound (how animators key visemes), not a tolerance.
+- The character's own jaw, mouth and end bones under the head hand their weight to our face bones (their jaw would fight ours); eye and brow bones keep theirs.
+
+Next:
+
+1. Rabiat's verdict on the two videos (and still on milestone 3's).
+2. Real assets, each asked for before downloading: three.js's facecap.glb (ARKit), a Ready Player Me avatar (visemes), a Mixamo FBX.
+3. Open the exports in Unity (glTFast, installed) and Blender (needs `brew install --cask blender`, ask first).
+4. Commit (message shown first), then `/ship-check` before pushing to main.
+
 ## 3 Dec 2026, milestone 3: any head, rigged in the browser
 
 The rigger (`?mode=rigger`) takes any head as a .glb, nine clicks and a line, and gives back a rigged, animated .glb with the head's own meshes and materials. It runs entirely in the browser; the same code runs in Bun for tests and from the command line.

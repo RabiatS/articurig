@@ -9,7 +9,12 @@ import type { Landmarks } from "./landmarks.ts";
 import type { HeadMesh, V3 } from "./makehuman.ts";
 
 export type ClickKey = "upperLip" | "lowerLip" | "cornerL" | "cornerR" | "chin" | "tmj" | "larynx" | "tongueTip" | "tongueBack";
-export type Clicks = Record<ClickKey, V3>;
+export type TongueKey = "tongueTip" | "tongueBack";
+/** the nine points; a head with no tongue mesh has no tongue points */
+export type Clicks = Record<Exclude<ClickKey, TongueKey>, V3> & Partial<Record<TongueKey, V3>>;
+
+/** The clicks a head needs: the tongue's two only when it has a tongue. */
+export const clickSteps = (hasTongue: boolean) => CLICK_STEPS.filter((s) => hasTongue || s.on !== "tongue");
 
 export const CLICK_STEPS: { key: ClickKey; label: string; hint: string; on: "skin" | "tongue" }[] = [
   { key: "upperLip", label: "Upper lip", hint: "The middle of the upper lip, at its most forward point.", on: "skin" },
@@ -42,7 +47,11 @@ function geometry(h: HeadMesh, c: Pick<Clicks, "cornerL" | "cornerR">) {
   return { l, r, k, midZ, mid, frontAt };
 }
 
-export function landmarksFromClicks(h: HeadMesh, c: Clicks): Landmarks {
+/**
+ * `chimeraTongue`: where the tongue's joints go when the head has no tongue (no tongue clicks), given
+ * the other landmarks; `src/rig/anyhead.ts` places them along CHIMERA's rest tongue.
+ */
+export function landmarksFromClicks(h: HeadMesh, c: Clicks, chimeraTongue?: (lm: Omit<Landmarks, "tongue">) => V3[]): Landmarks {
   const { l, r, k, midZ, mid, frontAt } = geometry(h, c);
   const onMid = (p: V3): V3 => [p[0], p[1], midZ];
   const snapFront = (p: V3, tol?: number): V3 => onMid(frontAt(p[1], tol) ?? p);
@@ -69,21 +78,27 @@ export function landmarksFromClicks(h: HeadMesh, c: Clicks): Landmarks {
   const larynx = snapFront(c.larynx, 0.3 * k);
   const head: V3 = [tmj[0] - 1.1 * k, tmj[1] - 0.8 * k, midZ];
 
+  const rest = { head, tmj, chin, stomion, upperLip, lowerLip, cornerL: l, cornerR: r, larynx };
+  if (!c.tongueTip || !c.tongueBack) {
+    if (!chimeraTongue) throw new Error("no tongue points: a head without a tongue needs CHIMERA's anatomy to place the tongue's joints");
+    return { ...rest, tongue: chimeraTongue(rest).map((p) => [p[0], p[1], midZ] as V3), tongueFromChimera: true };
+  }
+  const tip = c.tongueTip, back = c.tongueBack;
   // the tongue: four joints from the back to the tip, at the middle of its thickness
   const tongueMid = [...new Set(h.parts.tongue)].map((i) => h.positions[i]).filter((p) => Math.abs(p[2] - midZ) < 0.4 * k);
   const centreY = (x: number, fallback: number) => {
     const near = tongueMid.filter((p) => Math.abs(p[0] - x) < 0.45 * k);
     if (!near.length) return fallback;
     const ys = near.map((p) => p[1]);
-    return (Math.min(...ys) + Math.max(...ys)) / 2;
+    return (ys.reduce((a, b) => Math.min(a, b), Infinity) + ys.reduce((a, b) => Math.max(a, b), -Infinity)) / 2;
   };
   const tongue: V3[] = [0, 1 / 3, 2 / 3, 1].map((u) => {
-    const x = c.tongueBack[0] + u * (c.tongueTip[0] - c.tongueBack[0]);
-    const y = c.tongueBack[1] + u * (c.tongueTip[1] - c.tongueBack[1]);
-    return u === 1 ? [c.tongueTip[0], c.tongueTip[1], midZ] : [x, centreY(x, y), midZ];
+    const x = back[0] + u * (tip[0] - back[0]);
+    const y = back[1] + u * (tip[1] - back[1]);
+    return u === 1 ? [tip[0], tip[1], midZ] : [x, centreY(x, y), midZ];
   });
 
-  return { head, tmj, chin, stomion, upperLip, lowerLip, cornerL: l, cornerR: r, larynx, tongue };
+  return { ...rest, tongue };
 }
 
 /**

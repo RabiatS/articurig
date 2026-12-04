@@ -27,7 +27,8 @@ export interface ChimeraLine {
   segments: PlannedSegment[];
   inputSegments: { ipa: string; stress: number | null; wordEnd: string | null }[];
   words: string[];
-  tele: { file: string; hop: number; frames: number };
+  /** CHIMERA's telemetry file (the Rust exporter writes one; `say.ts` does not) */
+  tele?: { file: string; hop: number; frames: number };
 }
 
 /** Articulator tracks on some clock: frame k is the state at k / rate seconds. */
@@ -51,7 +52,7 @@ export function sampleTrack(tr: ArticTrack, t: number, out: number[] = []): numb
  * CHIMERA's tracks resampled onto another clock: at each output time t, the state CHIMERA had at
  * map(t). `duration` is the other recording's length.
  */
-export function warpTrack(tr: ArticTrack, map: TimeMap, duration: number, rate = tr.rate): ArticTrack {
+export function warpTrack(tr: ArticTrack, map: Pick<TimeMap, "at">, duration: number, rate = tr.rate): ArticTrack {
   const n = Math.floor(duration * rate) + 1;
   const frames: number[][] = [];
   for (let k = 0; k < n; k++) frames.push(sampleTrack(tr, map.at(k / rate)).map((v) => Math.round(v * 1e4) / 1e4));

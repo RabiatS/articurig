@@ -10,6 +10,9 @@
  *   character's tongue and jaw are following.
  * - `weights` / `weights-cut`: the auto-rig's skin weights painted by bone, with the bones shown.
  *
+ * A character whose own blend shapes were driven (ARKit, visemes) plays the same way: its line is a
+ * clip of morph weights, and `extras.articurig.view` was found from what its jaw-open shape moves.
+ *
  * Any head the rigger exported plays here too: the file's `extras.articurig.view` says where its
  * mouth and midline are and how big it is (its units are its own: metres, centimetres...).
  */
@@ -29,7 +32,7 @@ import { REST_OVERRIDES, speechWeight } from "../../src/rig/controls.ts";
 import type { Clock } from "./clock.ts";
 import { capKey, capped } from "./caps.ts";
 
-export type CharacterViewKind = "front" | "cutaway" | "weights" | "weights-cut";
+export type CharacterViewKind = "front" | "cutaway" | "weights" | "weights-cut" | "body";
 
 /** bone colours for the weights view (sRGB), in the rig's bone order */
 export const BONE_COLORS: Record<string, string> = {
@@ -66,6 +69,8 @@ interface Props {
   orbit?: number;
   /** loop the animation (the silent rig shot) */
   loop?: boolean;
+  /** one of the character's own clips (a file that kept its rig) to play, looping, under the line */
+  bodyClip?: string;
   onReady?: () => void;
 }
 
@@ -104,6 +109,11 @@ export function CharacterView(props: Props) {
 
     let mixer: THREE.AnimationMixer | null = null;
     let action: THREE.AnimationAction | null = null;
+    /** a file that kept its own rig: its head bone as loaded (the camera rides with the head, a face cam) */
+    let follow: { bone: THREE.Object3D; restInv: THREE.Matrix4 } | null = null;
+    /** the `body` view: the whole character, framed as loaded, the camera still */
+    let wholeDist = 0;
+    const ride = new THREE.Matrix4();
     let target = new THREE.Vector3(0, 0.74, 0.11);
     let fit: Fit | null = null;
     /** the head's size (1: an adult in metres) and its midline's x */
@@ -143,7 +153,11 @@ export function CharacterView(props: Props) {
       (gltf) => {
         if (disposed) return;
         type View = { stomion: number[]; midX: number; k: number };
-        const extras = (gltf.asset as { extras?: { articurig?: { fit: Fit; landmarksCm: Record<string, number[]>; view?: View; body?: string } } }).extras?.articurig;
+        type Kept = { headBone: string; faceBones: string[]; kept: string[] };
+        const extras = (gltf.asset as { extras?: { articurig?: { fit: Fit; landmarksCm: Record<string, number[]>; view?: View; body?: string; line?: string; merged?: Kept; shapes?: { headBone?: string | null } } } }).extras?.articurig;
+        const merged = extras?.merged;
+        // a face bone's rig name (a file that kept its rig may have had to rename it AR_<name>), its head bone's: Head
+        const rigName = (n: string) => (merged && n === merged.headBone ? "Head" : merged && merged.faceBones.includes(n) ? n.replace(/^AR_/, "") : merged ? "" : n);
         fit = extras?.fit ?? null;
         if (model && extras?.body) model = bodyModel(extras.body);
         const lmSt = extras?.landmarksCm?.stomion;
@@ -170,7 +184,7 @@ export function CharacterView(props: Props) {
             const geo = mesh.geometry;
             const si = geo.getAttribute("skinIndex"), sw = geo.getAttribute("skinWeight");
             const names = mesh.skeleton.bones.map((b) => b.name);
-            const pal = names.map((n) => new THREE.Color(BONE_COLORS[n] ?? "#888"));
+            const pal = names.map((n) => new THREE.Color(BONE_COLORS[rigName(n)] ?? "#888"));
             const col = new Float32Array(3 * si.count);
             for (let i = 0; i < si.count; i++) {
               const c = new THREE.Color(0, 0, 0);
@@ -194,8 +208,9 @@ export function CharacterView(props: Props) {
         if (weightsView) {
           gltf.scene.traverse((o) => {
             const b = o as THREE.Bone;
-            if (!b.isBone || b.name === "Head") return;
-            const dot = new THREE.Mesh(new THREE.SphereGeometry(0.0022 * k, 16, 12), new THREE.MeshBasicMaterial({ color: BONE_COLORS[b.name] ?? "#fff", depthTest: false }));
+            const n = b.isBone ? rigName(b.name) : "";
+            if (!BONE_COLORS[n] || n === "Head") return;
+            const dot = new THREE.Mesh(new THREE.SphereGeometry(0.0022 * k, 16, 12), new THREE.MeshBasicMaterial({ color: BONE_COLORS[n], depthTest: false }));
             dot.renderOrder = 11;
             const ring = new THREE.Mesh(new THREE.SphereGeometry(0.0032 * k, 16, 12), new THREE.MeshBasicMaterial({ color: "#0b0f17", depthTest: false }));
             ring.renderOrder = 10;
@@ -205,12 +220,34 @@ export function CharacterView(props: Props) {
           });
         }
         scene.add(gltf.scene);
-        if (gltf.animations[0]) {
+        gltf.scene.updateMatrixWorld(true);
+        // the head bone of a file that kept its rig, or of one whose blend shapes were driven
+        const headName = merged?.headBone ?? extras?.shapes?.headBone;
+        const hb = headName && gltf.scene.getObjectByName(headName);
+        if (hb && view !== "body") {
+          follow = { bone: hb, restInv: hb.matrixWorld.clone().invert() };
+          // a face cam: the mouth in the middle
+          if (st && view === "front") target.set(midX, st[1] + 0.012 * k, st[2] - 0.03 * k);
+        }
+        if (view === "body") {
+          const box = new THREE.Box3().setFromObject(gltf.scene);
+          const size = box.getSize(new THREE.Vector3());
+          target = box.getCenter(new THREE.Vector3());
+          // the height fits with room to move
+          wholeDist = (0.62 * size.y) / Math.tan((camera.fov * Math.PI) / 360);
+          camera.far = 20 * wholeDist;
+          camera.updateProjectionMatrix();
+        }
+        // the line's clip (named in the extras; a file that kept its rig has the character's own clips too)
+        const lineClip = gltf.animations.find((a) => a.name === extras?.line) ?? gltf.animations[0];
+        if (lineClip) {
           mixer = new THREE.AnimationMixer(gltf.scene);
-          action = mixer.clipAction(gltf.animations[0]);
+          action = mixer.clipAction(lineClip);
           action.setLoop(THREE.LoopOnce, 1);
           action.clampWhenFinished = true;
           action.play();
+          const under = props.bodyClip && gltf.animations.find((a) => a.name === props.bodyClip && a !== lineClip);
+          if (under) mixer.clipAction(under).setLoop(THREE.LoopRepeat, Infinity).play();
         }
         propsRef.current.onReady?.();
       },
@@ -247,10 +284,16 @@ export function CharacterView(props: Props) {
       // camera
       let az = cut ? -Math.PI / 2 : -0.5;
       if (orbit) az = (cut ? -Math.PI / 2 : -0.75) + (cut ? 0.25 : 1.0) * Math.sin((t / orbit) * Math.PI * 2) * 0.5;
-      const dist = (cut ? 0.62 : 0.6) * k;
+      const dist = wholeDist || (cut ? 0.62 : follow ? 0.42 : 0.6) * k;
       const el = cut ? 0.02 : 0.1;
       camera.position.set(target.x + dist * Math.sin(az) * Math.cos(el), target.y + dist * Math.sin(el), target.z + dist * Math.cos(az) * Math.cos(el));
-      camera.lookAt(target);
+      if (follow) {
+        // where the head has gone since it loaded: the camera goes with it, world up kept
+        follow.bone.updateWorldMatrix(true, false);
+        ride.multiplyMatrices(follow.bone.matrixWorld, follow.restInv);
+        camera.position.applyMatrix4(ride);
+        camera.lookAt(target.clone().applyMatrix4(ride));
+      } else camera.lookAt(target);
       inside.position.set(midX - 0.05 * k, target.y, target.z);
       for (const { bone, dot } of boneDots) bone.getWorldPosition(dot.position);
       if (overlay.length && model && track && fit) {
@@ -287,7 +330,7 @@ export function CharacterView(props: Props) {
       pmrem.dispose();
       host.removeChild(renderer.domElement);
     };
-  }, [props.glb, props.view]);
+  }, [props.glb, props.view, props.bodyClip]);
 
   return <div className="ar-glb" ref={hostRef} />;
 }

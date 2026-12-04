@@ -4,11 +4,11 @@
  * channels. The rigger page turns this into three.js objects and a .glb; tests run it in Bun.
  */
 import { autoRig, B, BONES, type Rig } from "./autorig.ts";
-import { bakeLine, type LineToBake } from "./bake.ts";
+import { bakeLine, chimeraTongue, type BakeOptions, type LineToBake } from "./bake.ts";
 import type { ChimeraAnatomy } from "./anatomy.ts";
 import { landmarksFromClicks, type Clicks } from "./clicks.ts";
 import type { Similarity } from "./fit.ts";
-import { boneLocals, clipPlan, toGltf, type ClipPlan } from "./gltf.ts";
+import { boneLocals, clipPlan, reduceKeys, toGltf, type ClipPlan } from "./gltf.ts";
 import { fromGltf, headFromParts, type ImportedHead, type PartIn } from "./import.ts";
 import { headScale, type Landmarks } from "./landmarks.ts";
 import type { V3 } from "./makehuman.ts";
@@ -25,12 +25,16 @@ export interface RiggedHead extends ImportedHead {
   ms: number;
 }
 
-/** `clicks`: points on the meshes in glTF world coordinates, like `parts`' positions */
-export function rigFromClicks(parts: PartIn[], clicks: Clicks): RiggedHead {
+/**
+ * `clicks`: points on the meshes in glTF world coordinates, like `parts`' positions. A head with no
+ * tongue has no tongue points: give `ch` (CHIMERA's anatomy for the body it will speak with) and the
+ * tongue's joints go along CHIMERA's rest tongue.
+ */
+export function rigFromClicks(parts: PartIn[], clicks: Clicks, ch?: Pick<ChimeraAnatomy, "fitPoints" | "rest">): RiggedHead {
   const t0 = performance.now();
   const imported = headFromParts(parts);
   const inHead = Object.fromEntries(Object.entries(clicks).map(([key, p]) => [key, fromGltf(p[0], p[1], p[2])])) as unknown as Clicks;
-  const landmarks = landmarksFromClicks(imported.head, inHead);
+  const landmarks = landmarksFromClicks(imported.head, inHead, ch && ((lm) => chimeraTongue(ch, lm)));
   const rig = autoRig(imported.head, landmarks);
   return { ...imported, landmarks, rig, k: headScale(landmarks), ms: performance.now() - t0 };
 }
@@ -69,10 +73,23 @@ export interface BakedHead {
   ms: number;
 }
 
-export function bakeAnyHead(r: RiggedHead, ch: ChimeraAnatomy, line: LineToBake, fps = 60): BakedHead {
+export interface BakeAnyOptions extends BakeOptions {
+  /** fewer keys, each channel within REDUCE_MM (head scale) and REDUCE_DEG of the full bake */
+  reduce?: boolean;
+}
+
+/** keys kept by `reduce`: within this much of the full bake */
+export const REDUCE_MM = 0.5, REDUCE_DEG = 0.5;
+
+export function bakeAnyHead(r: RiggedHead, ch: ChimeraAnatomy, line: LineToBake, opts: BakeAnyOptions | number = {}): BakedHead {
   const t0 = performance.now();
-  const { sim, frames } = bakeLine(r.head, r.landmarks, r.rig, ch, line, fps);
-  return { sim, clip: clipPlan(r.rig.parent, TURNING, frames, fps), frames: frames.length, ms: performance.now() - t0 };
+  const o = typeof opts === "number" ? { fps: opts } : opts;
+  const fps = o.fps ?? 60;
+  const { sim, frames } = bakeLine(r.head, r.landmarks, r.rig, ch, line, { ...o, fps });
+  let clip = clipPlan(r.rig.parent, TURNING, frames, fps);
+  // REDUCE_MM in the head's own units: glTF units are head cm / 100, and k carries the head's units
+  if (o.reduce) clip = reduceKeys(clip, (REDUCE_MM / 1000) * r.k, (REDUCE_DEG * Math.PI) / 180);
+  return { sim, clip, frames: frames.length, ms: performance.now() - t0 };
 }
 
 /** What the viewer needs to frame and cut the head (`view`: the stomion in glTF world, the midline's

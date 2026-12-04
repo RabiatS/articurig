@@ -22,6 +22,11 @@ Auto-rig a realistic character's mouth and animate jaw, tongue, lips and larynx 
 - Review looks with `tools/snap.ts` (full-size stills): the browser pane's screenshots are too downscaled to judge lips.
 - glTF bone and node names: no dots and no duplicates (three.js strips dots and renames duplicates).
 - CHIMERA's engine module reads the wasm as it loads: in Bun, `await initChimera(...)` and then import `engine.ts` and anything using it dynamically (see `src/rig/chimera.ts`).
-- `bun run typecheck` covers the viewer too (`viewer/tsconfig.json`). Code the rigger runs in the browser lives in `src/rig` and stays free of Node imports (`anatomy.ts`, `anyhead.ts`, `import.ts`, `clicks.ts`, `bake.ts`); `chimera.ts` and `load.ts` are the Bun-only loaders.
+- `bun run typecheck` covers the viewer too (`viewer/tsconfig.json`). Code the rigger runs in the browser lives in `src/rig` and stays free of Node imports (`anatomy.ts`, `anyhead.ts`, `import.ts`, `clicks.ts`, `bake.ts`, `shapes.ts`, and `src/core`); `chimera.ts` and `load.ts` are the Bun-only loaders.
 - Head space is cm, x forward, y up, z right; glTF is (-z, y, x)/100. The rigger's clicks and parts come in glTF world coordinates and `rigFromClicks` converts them. Lengths in the rig scale with `headScale` (k), so heads in any units rig the same.
 - Every exported .glb should pass `bun tools/validate-glb.ts` with 0 errors and 0 warnings.
+- A character's own skeleton is kept (`buildMerged`): never call `calculateInverses()` on it (it destroys their bind pose); rebind with the mesh's own `bindMatrix`. Skinned meshes go at the scene root.
+- Morph-weight tracks are named by target name, `<mesh>.morphTargetInfluences[<target>]`: GLTFExporter looks the name up to merge a mesh's tracks into one glTF weights channel (all of a mesh's targets share key times, so `reduceCurves` reduces them together). A driven mesh needs a node name of its own.
+- Bun has no FileReader: anything running GLTFExporter in Bun polyfills it (see `tools/make-shapes-heads.ts`).
+- Sampling a clip's last frame with an AnimationMixer: `LoopOnce` with `clampWhenFinished` (a looping action wraps back to frame 0).
+- Test characters beyond the MakeHuman heads: `tools/make-shapes-heads.ts` (ARKit and viseme blend shapes, `out/heads/male-arkit.glb`, `male-visemes.glb`). Downloaded ones (Mixamo, three.js samples) live in `data/avatars/`, each in its own folder, asked for before downloading.

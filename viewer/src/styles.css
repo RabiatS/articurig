@@ -458,6 +458,70 @@ body,
   gap: 6px;
 }
 
+.rg-settings {
+  border: 1px solid var(--frame);
+  padding: 4px 8px;
+}
+
+.rg-settings summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  color: var(--label);
+  padding: 2px 0;
+}
+
+.rg-settings[open] summary {
+  margin-bottom: 6px;
+}
+
+.rg-slider {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 54px;
+  align-items: center;
+  gap: 6px;
+}
+
+.rg-slider input {
+  width: 100%;
+  accent-color: var(--amber);
+}
+
+.rg-slider output {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.rg-form label.rg-check {
+  grid-template-columns: 18px minmax(0, 1fr);
+  color: var(--ink);
+}
+
+.rg-rec {
+  display: grid;
+  gap: 6px;
+  padding-bottom: 8px;
+  margin-bottom: 2px;
+  border-bottom: 1px dashed var(--frame);
+}
+
+.rg-rec .rg-files {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rg-script {
+  background: #000;
+  color: var(--ink);
+  border: 1px solid var(--frame);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.4;
+  padding: 4px 6px;
+  resize: vertical;
+}
+
 .rg-form label {
   display: grid;
   grid-template-columns: 96px minmax(0, 1fr);
@@ -507,6 +571,14 @@ body,
   color: var(--white);
   border-left-color: var(--amber);
   background: rgba(255, 179, 64, 0.07);
+}
+
+.rg-steps li[data-state="skip"] {
+  opacity: 0.55;
+}
+
+.rg-steps li[data-state="skip"] span {
+  text-decoration: line-through;
 }
 
 .rg-steps li[data-state="now"] b {

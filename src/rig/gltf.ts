@@ -51,7 +51,49 @@ export interface GltfHead {
  *  turning bones) its turn, both in glTF axes and the head's own units. */
 export interface ClipPlan {
   times: Float32Array;
-  channels: { bone: number; path: "translation" | "rotation"; values: Float32Array }[];
+  /** `times`: the channel's own key times when its keys were reduced (else the plan's) */
+  channels: { bone: number; path: "translation" | "rotation"; values: Float32Array; times?: Float32Array }[];
+}
+
+/**
+ * Fewer keys: each channel keeps only the keys needed to stay within `pos` (glTF units) of its
+ * positions and `rot` (radians) of its turns, as an engine plays it back (linear between keys;
+ * every turn here is about one axis, so slerp is linear in the angle). Ramer-Douglas-Peucker per
+ * channel: an animator gets keys to edit, not one per frame.
+ */
+export function reduceKeys(plan: ClipPlan, pos: number, rot: number): ClipPlan {
+  const T = plan.times;
+  const channels = plan.channels.map((c) => {
+    const n = (c.times ?? T).length;
+    const times = c.times ?? T;
+    const dim = c.path === "translation" ? 3 : 1;
+    // a turn as its angle: quatZ(rz) is [-sin(rz/2), 0, 0, cos(rz/2)]
+    const v = c.path === "translation" ? c.values : Float32Array.from({ length: n }, (_, k) => 2 * Math.atan2(-c.values[4 * k], c.values[4 * k + 3]));
+    const tol = c.path === "translation" ? pos : rot;
+    const keep = new Uint8Array(n);
+    keep[0] = keep[n - 1] = 1;
+    const stack: [number, number][] = n > 2 ? [[0, n - 1]] : [];
+    while (stack.length) {
+      const [a, b] = stack.pop()!;
+      let worst = -1, at = -1;
+      for (let i = a + 1; i < b; i++) {
+        const u = (times[i] - times[a]) / (times[b] - times[a] || 1);
+        let e = 0;
+        for (let d = 0; d < dim; d++) e += (v[dim * i + d] - (v[dim * a + d] + u * (v[dim * b + d] - v[dim * a + d]))) ** 2;
+        if (e > worst) (worst = e), (at = i);
+      }
+      if (at >= 0 && Math.sqrt(worst) > tol) {
+        keep[at] = 1;
+        stack.push([a, at], [at, b]);
+      }
+    }
+    const idx = [...keep.keys()].filter((i) => keep[i]);
+    const w = c.path === "translation" ? 3 : 4;
+    const values = new Float32Array(idx.length * w);
+    idx.forEach((i, j) => values.set(c.values.subarray(w * i, w * i + w), w * j));
+    return { ...c, values, times: Float32Array.from(idx, (i) => times[i]) };
+  });
+  return { times: T, channels };
 }
 
 export function clipPlan(parent: number[], turning: number[], frames: BonePose[][], fps: number): ClipPlan {

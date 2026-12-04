@@ -12,7 +12,10 @@
  * - `rigger`: rig any head in the browser (viewer/src/rigger/Rigger.tsx).
  *
  * `&glb=<url>` plays another exported head in the `character` and `rig` modes (a head the rigger
- * exported, served from out/rigged at /rigged/).
+ * exported, served from out/rigged at /rigged/). `&under=<clip>` plays one of that character's own
+ * clips (a character that kept its rig) under the line. `&shapes=<set>` is a character whose own blend
+ * shapes were driven: its face and the whole of it, or with `&glb2=<url>&shapes2=<set>` two such
+ * files side by side.
  *
  * `?capture` hands the clock to the video recorder (tools/record-video.ts).
  */
@@ -385,6 +388,10 @@ function App() {
   const { line } = loaded;
   const actorClock = mode !== "chimera";
   const other = q.get("glb");
+  const under = q.get("under") ?? undefined;
+  const shapes = q.get("shapes") ?? undefined;
+  const glb2 = q.get("glb2");
+  const shapes2 = q.get("shapes2") ?? undefined;
   const glb = other ?? `/characters/${loaded.id}.glb`;
   const viewReady = () => setViews((n) => n + 1);
   const words = mouthWordsOf(line.words, actorClock);
@@ -396,8 +403,12 @@ function App() {
       ? { kicker: "Step 1 · the source", text: "CHIMERA says the line: its own voice, its own physically simulated motion" }
       : mode === "compare"
         ? { kicker: "Step 2 · real recording", text: "The actor's audio. Left: CHIMERA's motion on its own clock. Right: the same motion aligned by ArticuRig" }
+        : mode === "character" && other && shapes
+          ? { kicker: "Its own blend shapes", text: glb2 ? `The line driving two characters' own shapes: ${shapes} from CHIMERA's articulators, ${shapes2 ?? "visemes"} from the sounds. No points marked, no bones added` : `${q.get("title") ?? "A character"}: its ${shapes} driven by the line. No points marked, no bones added` }
+        : mode === "character" && other && under
+          ? { kicker: "Their rig, kept", text: `${q.get("title") ?? "A character"}: their own skeleton and ${under} clip, with the line as a clip of its own on 10 face bones` }
         : mode === "character" && other
-          ? { kicker: "Milestone 3 · any head", text: `${q.get("title") ?? "A head"} rigged in the browser from nine clicks, saying the actor's line` }
+          ? { kicker: "Milestone 3 · any head", text: `${q.get("title") ?? "A head"} rigged in the browser from its clicks, saying the actor's line` }
         : mode === "character"
           ? { kicker: "Milestone 2 · the character", text: "The exported .glb playing the actor's line: jaw, lips, tongue and larynx driven by CHIMERA" }
           : mode === "rig"
@@ -419,14 +430,36 @@ function App() {
               <Head title="CHIMERA's own timing" sub="not aligned" track={loaded.own} clock={clock} words={ownWords} facing={1} accent={V.amber} />
               <Head title="Aligned to the recording" sub="ArticuRig" track={loaded.aligned} clock={clock} words={words} facing={-1} accent={V.green} />
             </>
+          ) : mode === "character" && shapes ? (
+            <>
+              <Screen className="ar-head" focus title={glb2 ? shapes : "Face"} sub={glb2 ? "jaw, lips, corners and tongue follow CHIMERA" : `its ${shapes}, driven`}>
+                <CharacterView glb={glb} clock={clock} view="front" bodyClip={under} onReady={viewReady} />
+              </Screen>
+              {glb2 ? (
+                <Screen className="ar-head" focus title={shapes2 ?? "Visemes"} sub="a shape per sound, blending into the next">
+                  <CharacterView glb={glb2} clock={clock} view="front" bodyClip={under} onReady={viewReady} />
+                </Screen>
+              ) : (
+                <Screen className="ar-head" focus title="The character" sub={under ? `${under} under the line` : "as it came, nothing added"}>
+                  <CharacterView glb={glb} clock={clock} view="body" bodyClip={under} onReady={viewReady} />
+                </Screen>
+              )}
+            </>
           ) : mode === "character" ? (
             <>
-              <Screen className="ar-head" focus title="Character" sub="exported .glb, three-quarter view">
-                <CharacterView glb={glb} clock={clock} view="front" onReady={viewReady} />
+              {under ? (
+                <Screen className="ar-head" focus title="Their character" sub={`own skeleton, ${under} under the line`}>
+                  <CharacterView glb={glb} clock={clock} view="body" bodyClip={under} onReady={viewReady} />
+                </Screen>
+              ) : null}
+              <Screen className="ar-head" focus title={under ? "Face cam" : "Character"} sub={under ? "the camera rides the head bone" : "exported .glb, three-quarter view"}>
+                <CharacterView glb={glb} clock={clock} view="front" bodyClip={under} onReady={viewReady} />
               </Screen>
-              <Screen className="ar-head" focus title="Cutaway" sub="CHIMERA's vocal tract drawn over the cut">
-                <CharacterView glb={glb} clock={clock} view="cutaway" track={line.articAligned} body={line.body} speech={speechSpan(line.segments)} onReady={viewReady} />
-              </Screen>
+              {under ? null : (
+                <Screen className="ar-head" focus title="Cutaway" sub="CHIMERA's vocal tract drawn over the cut">
+                  <CharacterView glb={glb} clock={clock} view="cutaway" track={line.articAligned} body={line.body} speech={speechSpan(line.segments)} onReady={viewReady} />
+                </Screen>
+              )}
             </>
           ) : mode === "rig" ? (
             <>

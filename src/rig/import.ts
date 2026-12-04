@@ -107,7 +107,7 @@ export function splitTeeth(positions: V3[], tris: number[], weld: Int32Array): {
     return { lower: ps.slice(0, cut).flatMap((p) => p.t), upper: ps.slice(cut).flatMap((p) => p.t) };
   }
   const ys = tris.map((i) => positions[i][1]);
-  const mid = (Math.min(...ys) + Math.max(...ys)) / 2;
+  const mid = (ys.reduce((a, b) => Math.min(a, b), Infinity) + ys.reduce((a, b) => Math.max(a, b), -Infinity)) / 2;
   const upper: number[] = [], lower: number[] = [];
   for (let t = 0; t < tris.length; t += 3) {
     const cy = (positions[tris[t]][1] + positions[tris[t + 1]][1] + positions[tris[t + 2]][1]) / 3;
@@ -135,8 +135,7 @@ export function headFromParts(parts: PartIn[]): ImportedHead {
     const count = part.indices ? part.indices.length - (part.indices.length % 3) : n - (n % 3);
     for (let i = 0; i < count; i++) tris.push(at(part.indices ? part.indices[i] : i));
     imported.push({ name: part.name, role: part.role, map });
-    if (part.role === "teeth") teeth.push(...tris);
-    else out[part.role].push(...tris);
+    append(part.role === "teeth" ? teeth : out[part.role], tris);
   }
   // weld coincident vertices: tolerance from the head's size
   let lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
@@ -145,8 +144,13 @@ export function headFromParts(parts: PartIn[]): ImportedHead {
   const weld = weldMap(positions, diag * 1e-5);
   if (teeth.length) {
     const { upper, lower } = splitTeeth(positions, teeth, weld);
-    out.upperTeeth.push(...upper);
-    out.lowerTeeth.push(...lower);
+    append(out.upperTeeth, upper);
+    append(out.lowerTeeth, lower);
   }
   return { head: { positions, parts: out, joints: {}, cutY: lo[1], source: [], weld }, parts: imported };
+}
+
+/** `dst.push(...src)` for arrays of any length (a spread of a full-body mesh's indices overflows the stack). */
+function append(dst: number[], src: ArrayLike<number>): void {
+  for (let i = 0; i < src.length; i++) dst.push(src[i]);
 }

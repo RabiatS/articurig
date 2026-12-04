@@ -107,20 +107,22 @@ export class RigStage {
       this.controls.target.copy(o.center);
     }
     this.camera.lookAt(this.controls.target);
-    const s = this.unit * 0.0024;
-    for (const m of this.markers.values()) m.scale.setScalar(s);
-    for (const b of this.bones) b.scale.setScalar(s * 0.9);
+    // markers and bones keep one size on screen, whatever the model's size or the zoom
+    const h = this.host.clientHeight || 1;
+    const perPixel = (p: THREE.Vector3) => (2 * this.camera.position.distanceTo(p) * Math.tan((this.camera.fov * Math.PI) / 360)) / h;
+    for (const m of this.markers.values()) m.scale.setScalar(perPixel(m.position) * 5.5);
+    for (const b of this.bones) b.scale.setScalar(perPixel(b.position) * 4.5);
     this.renderer.render(this.scene, this.camera);
   }
 
   setHead(head: LoadedHead | null): void {
-    if (this.head) this.scene.remove(this.head.gltf.scene);
+    if (this.head) this.scene.remove(this.head.scene);
     this.clearMarkers();
     this.clearBones();
     this.head = head;
     if (!head) return;
     this.dress();
-    this.scene.add(head.gltf.scene);
+    this.scene.add(head.scene);
     const size = head.box.getSize(new THREE.Vector3());
     // a head alone is about 25 cm tall; a whole body much more: frame what is there
     this.unit = Math.max(size.x, size.y, size.z) / 0.25;
@@ -179,8 +181,27 @@ export class RigStage {
     }
   }
 
+  /** A first guess at the head's size from the upper lip alone: an adult's upper lip is about 15 cm
+   *  below the top of the head, and the model's top is the head's top whether it is a head or a whole
+   *  body (as long as it stands upright with its arms below its head). */
+  setUnitFromLip(lipY: number): void {
+    if (!this.head) return;
+    this.setUnit((this.head.box.max.y - lipY) / 0.15);
+  }
+
+  /** A character driven through its blend shapes (no clicks): its size and mouth, from what its jaw-open shape moves. */
+  faceMouth(at: V3, unit: number): void {
+    this.setUnit(unit);
+    this.look("face", at);
+  }
+
   setUnitFromCorners(a: V3, b: V3): void {
-    this.unit = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / 0.052;
+    this.setUnit(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / 0.052);
+  }
+
+  private setUnit(unit: number): void {
+    if (!(unit > 0)) return;
+    this.unit = unit;
     const d = this.unit * 0.42;
     this.camera.near = d / 200;
     this.camera.far = d * 50;
@@ -244,6 +265,18 @@ export class RigStage {
     const targets = this.head.parts.filter((p) => roles.includes(p.role) || (roles.includes("teeth") && (p.role === "upperTeeth" || p.role === "lowerTeeth"))).map((p) => p.mesh);
     const hits = ray.intersectObjects(targets, false).filter((h) => !this.cut || this.plane.distanceToPoint(h.point) >= 0);
     return hits.length ? [hits[0].point.x, hits[0].point.y, hits[0].point.z] : null;
+  }
+
+  /** For tools: every hit under a screen point, nearest first, whatever its role. */
+  pickDebug(clientX: number, clientY: number): { part: string; role: string; point: number[]; distance: number }[] {
+    if (!this.head) return [];
+    const r = this.renderer.domElement.getBoundingClientRect();
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), this.camera);
+    return ray.intersectObjects(this.head.parts.map((p) => p.mesh), false).map((h) => {
+      const part = this.head!.parts.find((p) => p.mesh === h.object)!;
+      return { part: part.name, role: part.role, point: h.point.toArray(), distance: h.distance };
+    });
   }
 
   /** Paint each part by its bone weights (the original look comes back with `unpaint`). */

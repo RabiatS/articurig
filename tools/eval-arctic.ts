@@ -12,6 +12,8 @@ import { readWav } from "../src/core/wav.ts";
 import { alignAudio, linearAlignment, type Alignment, type AlignOpts } from "../src/core/align.ts";
 import { alignLabels, arcticClass, ipaClass, parseLab } from "../src/core/phones.ts";
 import type { ChimeraLine } from "../src/core/line.ts";
+import { trimSilence } from "../src/core/alignLine.ts";
+import type { TimeMap } from "../src/core/dtw.ts";
 
 const arg = (k: string, d: string) => {
   const i = process.argv.indexOf(k);
@@ -45,11 +47,35 @@ function errorsFor(al: Alignment, line: ChimeraLine, lab: ReturnType<typeof pars
   return alignLabels(a, b).map(({ i, j }) => al.chimeraToActor.at(line.segments[j].t0) - truth[i].t0);
 }
 
-const methods: Record<string, (actor: ReturnType<typeof readWav>, chim: ReturnType<typeof readWav>) => Alignment> = {
+type Audio = ReturnType<typeof readWav>;
+/** a take as people record them: room noise (-60 dB) before and after the speech */
+function padded(a: Audio, lead: number, tail: number): Audio {
+  const n0 = Math.round(lead * a.sampleRate), n1 = Math.round(tail * a.sampleRate);
+  const out = new Float32Array(n0 + a.samples.length + n1);
+  let seed = 1;
+  for (let i = 0; i < out.length; i++) out[i] = ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * 0.002;
+  out.set(a.samples, n0);
+  return { sampleRate: a.sampleRate, samples: out };
+}
+/** an alignment whose actor clock is shifted by `dt` */
+function shifted(al: Alignment, dt: number): Alignment {
+  return { ...al, chimeraToActor: { at: (t: number) => al.chimeraToActor.at(t) + dt } as TimeMap, actorToChimera: { at: (t: number) => al.actorToChimera.at(t - dt) } as TimeMap };
+}
+const LEAD = 1.5, TAIL = 2;
+function trimmed(a: Audio, c: Audio): Alignment {
+  const cut = trimSilence(a);
+  return shifted(alignAudio(cut.audio, c), cut.offset);
+}
+
+const methods: Record<string, (actor: Audio, chim: Audio) => Alignment> = {
   linear: (a, c) => linearAlignment(a, c),
   dtw: (a, c) => alignAudio(a, c),
   "dtw-nodelta": (a, c) => alignAudio(a, c, { features: { deltas: false } } as Partial<AlignOpts>),
   "dtw-smooth9": (a, c) => alignAudio(a, c, { smooth: 9 }),
+  "dtw-trim": (a, c) => trimmed(a, c),
+  // the same recordings with a long lead-in and tail, aligned as they are and trimmed first
+  "dtw-padded": (a, c) => shifted(alignAudio(padded(a, LEAD, TAIL), c), -LEAD),
+  "dtw-padded-trim": (a, c) => shifted(trimmed(padded(a, LEAD, TAIL), c), -LEAD),
 };
 
 const all: Record<string, number[]> = {};
