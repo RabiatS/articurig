@@ -4,6 +4,10 @@ Auto-rig a realistic character's mouth and animate jaw, tongue, lips and larynx 
 
 Status: milestone 3 built. Any head (.glb) can be rigged in the browser from nine clicks and exported as a rigged, animated glTF driven by CHIMERA's motion on the actor's timing (alignment: 23 ms median error; anatomy fit: 1.9 to 3.2 mm on the test heads; every file passes the Khronos validator). See [docs/status.md](docs/status.md) and [docs/plan.md](docs/plan.md).
 
+[![The rigger marking nine points on a head, painting its skin weights, then the rigged head saying a line](docs/media/milestone-3-preview.gif)](updates/2026-12-03-milestone-3-any-head.mp4)
+
+Milestone 3 in 31 seconds: [watch it with sound](updates/2026-12-03-milestone-3-any-head.mp4) (the preview above is silent). Earlier updates: [milestone 2, the auto-rigged character](updates/2026-12-03-milestone-2-character.mp4) and [proof test 1, alignment to real recordings](updates/2026-12-03-proof-test-1.mp4). All of them are listed in [updates/](updates/README.md).
+
 ## Run it
 
 Needs Bun and Rust with the `wasm32-unknown-unknown` target (Homebrew: `brew install bun rustup`, then `rustup default stable` and `rustup target add wasm32-unknown-unknown`). Homebrew's rustup is keg-only: put `/opt/homebrew/opt/rustup/bin` on PATH.
