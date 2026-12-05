@@ -10,7 +10,8 @@
  * Which side of the mouth a skin vertex is on comes from distances measured along the surface: the
  * two lips only join at the corners, so a point on the inside of the upper lip is close to the upper
  * lip and far from the lower one even where the lips touch. That splits the lips, the gums and the
- * mouth's lining cleanly. The lips' weights fall off with the same surface distance; the jaw takes
+ * mouth's lining cleanly. The lips' weights fall off with the same surface distance, measured from
+ * each lip's front along its width, so a lip moves as a whole out to the corners; the jaw takes
  * the lower side in front of the TMJ and under a line back from the corners, fading below the
  * mandible into the neck; the larynx takes the front of the neck; the head takes the rest. The
  * tongue blends between its two nearest joints along its length; the lower teeth ride the jaw.
@@ -149,8 +150,32 @@ export function autoRig(h: HeadMesh, lm: Landmarks, opts: Partial<WeightOpts> = 
   const partOf = new Array<PartName>(n).fill("skin");
   for (const [part, tris] of Object.entries(h.parts) as [PartName, number[]][]) for (const i of tris) partOf[i] = part;
 
-  const dU = skinDistance(h, [lm.upperLip]);
-  const dL = skinDistance(h, [lm.lowerLip]);
+  // each lip's distances are measured from its whole front, not its midline point: seeds on a curve
+  // from the lip's point halfway out towards each corner, each the front-most skin at its place (as
+  // the lip's point is), kept where it is on that lip (by the distances from the midline points
+  // alone). Measured from the midline only, a wide or overhanging lip (a cartoon's) holds just its
+  // middle: on an "m" with the jaw still open, the middle seals and the sides, left to the head and
+  // the jaw, gape. Not further out: near the corners the lips curl in, and a seed on the inside of a
+  // lip there drags the mouth's lining out through the cheek.
+  const dU0 = skinDistance(h, [lm.upperLip]);
+  const dL0 = skinDistance(h, [lm.lowerLip]);
+  const skinIdx = [...new Set(h.parts.skin)];
+  const lipFront = (lip: V3, upper: boolean): V3[] => {
+    const seeds: V3[] = [lip];
+    for (const c of [lm.cornerL, lm.cornerR])
+      for (const t of [0.25, 0.5]) {
+        const y = lip[1] + t * t * (c[1] - lip[1]), z = lip[2] + t * (c[2] - lip[2]);
+        let best = -1;
+        for (const i of skinIdx) {
+          const p = h.positions[i];
+          if (Math.abs(p[2] - z) < 0.15 * k0 && Math.abs(p[1] - y) < 0.15 * k0 && (best < 0 || p[0] > h.positions[best][0])) best = i;
+        }
+        if (best >= 0 && (dU0[best] < dL0[best]) === upper) seeds.push(h.positions[best]);
+      }
+    return seeds;
+  };
+  const dU = skinDistance(h, lipFront(lm.upperLip, true));
+  const dL = skinDistance(h, lipFront(lm.lowerLip, false));
   const dCL = skinDistance(h, [lm.cornerL]);
   const dCR = skinDistance(h, [lm.cornerR]);
 

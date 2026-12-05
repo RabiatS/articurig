@@ -18,8 +18,9 @@ export const ROLES: Role[] = ["skin", "teeth", "upperTeeth", "lowerTeeth", "tong
 export function guessRole(name: string): Role {
   const n = name.toLowerCase();
   if (/tongue/.test(n)) return "tongue";
-  if (/(upper|top|up)[ _.-]*(teeth|tooth|dent)|(teeth|tooth|dent)[a-z]*[ _.-]*(upper|top|up)\b/.test(n)) return "upperTeeth";
-  if (/(lower|bottom|low)[ _.-]*(teeth|tooth|dent)|(teeth|tooth|dent)[a-z]*[ _.-]*(lower|bottom|low)\b/.test(n)) return "lowerTeeth";
+  // gums count (a mesh of gums and teeth, named for its jaw); a number may follow ("teeth_upper_1")
+  if (/(upper|top|up)[ _.-]*(teeth|tooth|dent|gum)|(teeth|tooth|dent|gum)[a-z]*[ _.-]*(upper|top|up)(?![a-z])/.test(n)) return "upperTeeth";
+  if (/(lower|bottom|low)[ _.-]*(teeth|tooth|dent|gum)|(teeth|tooth|dent|gum)[a-z]*[ _.-]*(lower|bottom|low)(?![a-z])/.test(n)) return "lowerTeeth";
   if (/teeth|tooth|dent|gum/.test(n)) return "teeth";
   if (/eye|lash|brow|hair|beard|cornea|iris|pupil|sclera|cap|hat|glasses/.test(n)) return "rigid";
   return "skin";

@@ -4,6 +4,7 @@
  *
  *   bun tools/rig-head.ts --head out/heads/female.glb --clicks out/heads/female.clicks.json \
  *     --line bdl_a0001 [--body female] [--roles '{"Teeth":"teeth"}'] [--out out/rigged/female-bdl_a0001.glb]
+ *     [--settings '{"fps":24,"smoothMs":20,"gain":{"lips":0.8}}']   (the rigger's animator settings)
  *
  * Or with your own recording instead of a bundled line (lined up in the page, as the rigger does):
  *
@@ -33,7 +34,7 @@ declare global {
       setRole(name: string, role: string): void;
       setClicks(clicks: Record<string, number[]>): void;
       addRecording(b64: string, name: string, text: string, body: string): Promise<{ id: string; words: { word: string; a0: number }[]; cost: number; timing: Record<string, number> }>;
-      rig(opts: { line: string; body: string; shapes?: boolean }): Promise<{ fitMm: number; rigMs: number; bakeMs: number; exportMs: number; frames: number; vertices: number; line: string; keys: number; fullKeys: number; shapes: { set: string; found: number; of: number; driven: string[]; kept: string[] } | null }>;
+      rig(opts: { line: string; body: string; shapes?: boolean; settings?: Record<string, unknown> }): Promise<{ fitMm: number; rigMs: number; bakeMs: number; exportMs: number; frames: number; vertices: number; line: string; keys: number; fullKeys: number; shapes: { set: string; found: number; of: number; driven: string[]; kept: string[] } | null }>;
       shapes(): { set: string; found: number; of: number } | null;
       glbBase64(): string;
     };
@@ -52,7 +53,7 @@ if (audio && !text) {
 }
 let line = audio ? basename(audio).replace(/\.[^.]+$/, "").replace(/[^A-Za-z0-9_-]+/g, "_") : (args.get("line") ?? "bdl_a0001");
 if (!head) {
-  console.error('usage: bun tools/rig-head.ts --head <file.glb|.fbx> [--clicks <clicks.json>] [--line <id> | --audio <file> --text "<script>"] [--body male|female|child] [--roles <json>] [--out <file.glb>]');
+  console.error('usage: bun tools/rig-head.ts --head <file.glb|.fbx> [--clicks <clicks.json>] [--line <id> | --audio <file> --text "<script>"] [--body male|female|child] [--roles <json>] [--settings <json>] [--out <file.glb>]');
   process.exit(1);
 }
 const body = args.get("body") ?? "male";
@@ -88,7 +89,8 @@ try {
     console.log(`${basename(audio)}: lined up in the page (decode ${Math.round(tm.decode)} ms, CHIMERA ${Math.round(tm.say)} ms, alignment ${Math.round(tm.align)} ms, cost ${recording.cost.toFixed(2)})`);
     console.log("  " + recording.words.map((w) => `${w.word}@${w.a0.toFixed(2)}`).join(" "));
   }
-  const stats = await page.evaluate(([l, b, sh]) => window.__rigger!.rig({ line: l, body: b, shapes: sh }), [line, body, !clicksFile] as const);
+  const settings = JSON.parse(args.get("settings") ?? "{}") as Record<string, unknown>;
+  const stats = await page.evaluate(([l, b, sh, st]) => window.__rigger!.rig({ line: l, body: b, shapes: sh, settings: st }), [line, body, !clicksFile, settings] as const);
   const glb = Buffer.from(await page.evaluate(() => window.__rigger!.glbBase64()), "base64");
   const out = resolve(outArg ?? `out/rigged/${name}-${line}.glb`);
   mkdirSync(dirname(out), { recursive: true });

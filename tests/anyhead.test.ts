@@ -11,6 +11,11 @@ describe("import", () => {
     expect(guessRole("upper_teeth")).toBe("upperTeeth");
     expect(guessRole("TeethLower")).toBe("lowerTeeth");
     expect(guessRole("teeth")).toBe("teeth");
+    // gums named for their jaw (Blender Studio's Rain), and a primitive's number after the name
+    expect(guessRole("GEO-rain-gums_upper_2")).toBe("upperTeeth");
+    expect(guessRole("GEO-rain-gums_lower")).toBe("lowerTeeth");
+    expect(guessRole("teeth_upper_1")).toBe("upperTeeth");
+    expect(guessRole("gums")).toBe("teeth");
     expect(guessRole("EyeLeft")).toBe("rigid");
     expect(guessRole("Eyebrows")).toBe("rigid");
     expect(guessRole("Face")).toBe("skin");

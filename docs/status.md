@@ -1,5 +1,60 @@
 # Status
 
+## 4 Dec 2026, three free characters in Blender
+
+Rabiat asked for a video of downloadable characters with proper rigs and hair talking, Disney-style among them, to pick which kind to go on with, and asked whether "ARKit" means Apple's software. It doesn't here: ARKit's 52 face-shape names are the industry's common naming (MetaHuman, Unity, Maya pipelines, Blender add-ons, Character Creator, VTubers); ArticuRig only reads the names. Rabiat chose all three candidates and okayed installing Blender.
+
+What exists:
+
+- Three characters in `data/avatars/`, each asked for before downloading: the VRM1 sample (pixiv, VRM Public License; anime, 5 VRoid mouth shapes), Microsoft Rocketbox Female_Adult_01 (MIT; realistic, 52 ARKit shapes), Blender Studio's Rain v3.3 (CC-BY 4.0; Disney-style, a CloudRig face with her own shapes, not ARKit).
+- Blender 5.3 (`brew install --cask blender`, `/Applications/Blender.app`) and three scripts: `tools/blender-fbx2glb.py` (an FBX to .glb with the textures found beside it: how Rocketbox got here), `tools/blender-rain.py` (Rain at rest as plain meshes plus her nine points, placed from her own rig's lip and jaw bones; opened with `--disable-autoexec`, so the file's own Python never runs), `tools/blender-talk.py` (imports an ArticuRig export, frames the head, renders the clip with EEVEE; `--transparent` for panels with different looks).
+- `tools/rig-head.ts --settings '<json>'` (frame rate, smoothing, strength per group from the command line).
+- The video: [three characters in Blender](../updates/2026-12-04-three-characters-blender.mp4) (5.0 s, 1920x980, with sound).
+- After it, at Rabiat's request (keep all three styles, split the screen, add CHIMERA's see-through head with its lines): [four views](../updates/2026-12-04-four-views.mp4) (5.0 s, 2560x980, with sound). `tools/chimera-frames.ts` renders CHIMERA's head alone as numbered frames on the actor's clock (the viewer's `aligned` mode with its header, curves and panel title hidden); `tools/split-screen.sh` puts it beside the three Blender renders.
+- A progress page, [updates/README.md](../updates/README.md): every update video since proof test 1, oldest first, each with frames from it (14 JPGs in `updates/images/`, 1.4 MB) and Rain's lips before and after the fix.
+
+Verified (4 Dec):
+
+- All three exports pass the validator with 0 errors and 0 warnings (Rain: 20 infos, unused UVs) and import into Blender 5.3 with their animation on (frames 0 to 113 at 30 fps): shape-key actions on the VRM's and Rocketbox's face meshes, a bone action on Rain's armature.
+- VRM: 5 of 5 VRoid shapes found, driven from the aligned sounds. Rocketbox: 15 of 15 of the ARKit shapes ArticuRig drives found among her 52. Rain: fit 5.2 mm, rig 285 ms, 195,350 vertices.
+- Rain's lips on "m" (frame 66, the end of "Tom"), measured on the export across the mouth: gap -0.5 to 1.3 mm from one corner region to the other (was 10 to 12 mm at the sides). The MakeHuman test head had the same flaw (6.9 mm) and now seals (-0.8 to 0.3 mm), fit unchanged at 1.9 mm.
+- `bun run test`: 59 pass (the new rim test fails on the old weights). `bun run typecheck` clean.
+- Four views: all four frame folders hold 114 frames (0 to 113, frame f at f/30 s of the recording); checked a frame at 2.45 s of the video: CHIMERA's word is "Tom" and all three characters are on its vowel, mouths open.
+
+Bugs the real characters found:
+
+- Lips held only their middle. Lip weights fell off from the midline point, so on a wide or overhanging lip the sides belonged to the head (upper) and the jaw (lower). On an "m" with the jaw still open the middle sealed and the sides gaped: the lips crossed in an X on Rain, and the test head had it too, less visibly. Now each lip's distance is measured from its whole front (seeds halfway to each corner, each the front-most skin there). Seeds further out landed on the inside of the lip near the corner and dragged the mouth's lining out through the cheek, so they stop halfway (`src/rig/autorig.ts`, test in `tests/rig.test.ts`).
+- The VRM export broke glTF's skin rule (3 errors): three.js writes a skin's first bone as its skeleton root, and a VRoid skin can start with a skirt bone. The exporter now writes the joints' common root (`skinRoots`).
+- Rain's upper gums came out on the jaw (teeth clenched on every vowel): her teeth are separate pieces with an overbite, so splitting by height failed. `guessRole` now reads "gum" and numbered names (`gums_upper_2`).
+- Rocketbox's camera framed her chest: the jaw-open shape exists on every primitive of a split mesh and the body's was picked. The mouth view now takes the primitive that shape moves most (`mouthView`).
+- The rigger's first role change after loading was lost (a stale closure: `window.__rigger` is rebuilt after render). Fixed with the live state and a settle after load.
+- Rain's tangent-space warning: tangents generated for normal-mapped parts in `buildRigged` too.
+
+Found about Blender and these files:
+
+- Rain's smoothing level is driven by her rig's "Quality" setting (0 by default) and GPU subdivision leaves the export at the bare cage: the driver comes off and GPU subdivision goes off before export.
+- glTF holds a texture or a colour in Base Color, nothing between, so her mixed and ramped materials exported white: they're rebuilt as one Principled BSDF in the artist's viewport colour; her eyes (textured by object coordinates) are baked to their UVs with Cycles. The cornea (a refraction shell) is left out.
+- Set the scene to 30 fps before importing, or keys land between frames. The VRM is unlit toon: rendered with the Standard view, the others with AgX.
+
+Not verified yet:
+
+- Rain still shows a tooth tip at each mouth corner on "m": the corner bones move half as far as the lips, and the jaw-weighted skin just below each corner opens.
+- The VRM's spring-bone hair is VRM-only: in plain glTF the hair is rigid.
+- Not yet opened in Unity or Unreal. Nobody has marked Rain's points by hand (the script places them from her rig).
+
+Decisions:
+
+- Disney's own characters can't be used (licence); Rain is the Disney-style stand-in. Ready Player Me has shut down, so no avatar from there.
+- Rain is rigged with ArticuRig's face bones, not driven through her own shapes: they aren't ARKit or viseme names.
+- Rabiat, 4 Dec: keep all three styles (anime with shapes, realistic with ARKit, stylised with bones) rather than pick one.
+- Progress media goes in `updates/` (committed), not only `out/`, so it is on GitHub and can't be wiped by a rebuild.
+
+Next:
+
+1. Rain's corners on bilabials (the tooth tips on "m"): all three styles stay, so she needs it.
+2. Open the three exports in Unity or Unreal.
+3. Commit (message shown first), then `/ship-check` before pushing to main.
+
 ## 4 Dec 2026, milestone 4: for animators (their character, their line, their rig)
 
 Rabiat asked to look at how animators would use this and make it something they can use. Trying a Mixamo character (three.js's "Michelle") showed the gaps: FBX not accepted, no mouth interior so the tongue points couldn't be made, the export threw away her 65-joint skeleton, weights and clips, and only the bundled CMU lines could be said. All five steps of the plan are built (uncommitted).

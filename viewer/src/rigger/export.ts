@@ -59,6 +59,7 @@ export function buildRigged(parts: LoadedPart[], r: RiggedHead, lines: LineClip[
     mesh.userData = { articurigRole: p.role };
     mesh.morphTargetInfluences = p.mesh.morphTargetInfluences?.slice();
     mesh.morphTargetDictionary = p.mesh.morphTargetDictionary ? { ...p.mesh.morphTargetDictionary } : undefined;
+    withTangents(geo, p.material);
     root.add(mesh);
     return mesh;
   });
@@ -116,13 +117,42 @@ export async function exportGlb(rigged: Rigged, extras: Record<string, unknown>)
   const exporter = new GLTFExporter();
   exporter.register((writer) => ({
     afterParse() {
-      const json = (writer as unknown as { json: { asset: Record<string, unknown> } }).json;
+      const json = (writer as unknown as { json: GltfJson }).json;
       json.asset.generator = "ArticuRig rigger (three.js GLTFExporter)";
       json.asset.extras = { articurig: extras };
+      skinRoots(json);
     },
   }));
   const out = await exporter.parseAsync(rigged.root, { binary: true, trs: true, onlyVisible: false, animations: rigged.clips ?? (rigged.clip ? [rigged.clip] : []) });
   return out as ArrayBuffer;
+}
+
+interface GltfJson {
+  asset: Record<string, unknown>;
+  nodes?: { children?: number[] }[];
+  skins?: { joints: number[]; skeleton?: number }[];
+}
+
+/**
+ * Each skin's `skeleton` set to the closest common root of its joints, as glTF requires. three.js
+ * writes the skeleton's first bone, which isn't always the root: a VRoid character's skins can start
+ * with a skirt bone.
+ */
+function skinRoots(json: GltfJson): void {
+  if (!json.skins?.length || !json.nodes) return;
+  const parent = new Map<number, number>();
+  json.nodes.forEach((n, i) => n.children?.forEach((c) => parent.set(c, i)));
+  const chain = (i: number) => {
+    const up = [i];
+    for (let p = parent.get(i); p !== undefined; p = parent.get(p)) up.push(p);
+    return up;
+  };
+  for (const skin of json.skins) {
+    const chains = skin.joints.map((j) => new Set(chain(j)));
+    const root = chain(skin.joints[0]).find((n) => chains.every((c) => c.has(n)));
+    if (root === undefined) delete skin.skeleton;
+    else skin.skeleton = root;
+  }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -475,8 +505,9 @@ export function buildShapes(scene: THREE.Object3D, animations: THREE.AnimationCl
  * jaw-open shape moves the chin, the lower teeth and the lower lip, the upper lip not at all: the
  * mouth is the top front of what it moves strongly, its middle the centre of all it moves, and the
  * head's size how far that spreads sideways (about 2.5 cm either way on an adult in metres).
+ * `peak` is how far the shape moves its most-moved vertex.
  */
-export function shapeView(p: LoadedPart, morph: string): { stomion: number[]; midX: number; k: number } | null {
+export function shapeView(p: LoadedPart, morph: string): { stomion: number[]; midX: number; k: number; peak: number } | null {
   const idx = p.mesh.morphTargetDictionary?.[morph];
   const m = idx === undefined ? undefined : p.geometry.morphAttributes.position?.[idx];
   if (!m) return null;
@@ -505,7 +536,21 @@ export function shapeView(p: LoadedPart, morph: string): { stomion: number[]; mi
   const strong = pts.filter((q) => q.mag > 0.5 * top).sort((a, b) => a.at.y - b.at.y);
   const y = strong[Math.floor(0.95 * (strong.length - 1))].at.y;
   const z = Math.max(...strong.filter((q) => q.at.y > y - 0.01 * k && Math.abs(q.at.x - cx) < 0.015 * k).map((q) => q.at.z));
-  return { stomion: [cx, y, Number.isFinite(z) ? z : strong[strong.length - 1].at.z], midX: cx, k };
+  return { stomion: [cx, y, Number.isFinite(z) ? z : strong[strong.length - 1].at.z], midX: cx, k, peak: top };
+}
+
+/**
+ * Where the mouth is, from the shape that opens it: jaw-open, else an open vowel. A mesh split into
+ * primitives (one per material) carries every target on every piece, so a body piece has jawOpen too,
+ * moving nothing but rounding noise: the piece where the shape moves furthest is the face.
+ */
+export function mouthView(parts: LoadedPart[], f: FoundShapes): ReturnType<typeof shapeView> {
+  const best = (views: ReturnType<typeof shapeView>[]) => views.reduce((a, b) => (b && (!a || b.peak > a.peak) ? b : a), null);
+  for (const key of ["jawOpen", "aa", "A", "O", "E"]) {
+    const v = best(f.meshes.filter((x) => x.map[key]).map((x) => shapeView(parts[x.mesh], x.map[key])));
+    if (v) return v;
+  }
+  return best(f.meshes.map((x) => shapeView(parts[x.mesh], Object.values(x.map)[0])));
 }
 
 /** The character's head bone by its name (`Head`, `mixamorigHead`, `head_jnt`...), for the preview's face cam. */

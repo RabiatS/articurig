@@ -19,6 +19,7 @@ Auto-rig a realistic character's mouth and animate jaw, tongue, lips and larynx 
 - `out/` and `data/` are generated or downloaded and gitignored. `scripts/proof.sh` rebuilds them.
 - Alignment quality is measured, not eyeballed: `bun tools/eval-arctic.ts` before and after any change to features, DTW or maps. Current baseline: 23 ms median, 92% within 80 ms.
 - The viewer's `?capture` mode hands the clock to `tools/record-video.ts`; keep every animated thing reading the clock or requestAnimationFrame so captures stay frame-exact.
+- Progress media lives in `updates/` (committed, so `scripts/proof.sh` can't wipe it): every video sent to Rabiat goes there dated, with its pictures as JPGs in `updates/images/` (frames from the video, at most 1600 px wide) and a chapter in `updates/README.md`, oldest first.
 - Review looks with `tools/snap.ts` (full-size stills): the browser pane's screenshots are too downscaled to judge lips.
 - glTF bone and node names: no dots and no duplicates (three.js strips dots and renames duplicates).
 - CHIMERA's engine module reads the wasm as it loads: in Bun, `await initChimera(...)` and then import `engine.ts` and anything using it dynamically (see `src/rig/chimera.ts`).
@@ -29,4 +30,5 @@ Auto-rig a realistic character's mouth and animate jaw, tongue, lips and larynx 
 - Morph-weight tracks are named by target name, `<mesh>.morphTargetInfluences[<target>]`: GLTFExporter looks the name up to merge a mesh's tracks into one glTF weights channel (all of a mesh's targets share key times, so `reduceCurves` reduces them together). A driven mesh needs a node name of its own.
 - Bun has no FileReader: anything running GLTFExporter in Bun polyfills it (see `tools/make-shapes-heads.ts`).
 - Sampling a clip's last frame with an AnimationMixer: `LoopOnce` with `clampWhenFinished` (a looping action wraps back to frame 0).
-- Test characters beyond the MakeHuman heads: `tools/make-shapes-heads.ts` (ARKit and viseme blend shapes, `out/heads/male-arkit.glb`, `male-visemes.glb`). Downloaded ones (Mixamo, three.js samples) live in `data/avatars/`, each in its own folder, asked for before downloading.
+- Blender 5.3 is at `/Applications/Blender.app` (run `Contents/MacOS/Blender -b --factory-startup --python <script> -- <args>`). Open a downloaded .blend with `--disable-autoexec` so its own Python never runs. Set the scene to 30 fps before importing a .glb (keys land between frames otherwise). glTF export takes Base Color as one texture or one colour: rebuild node-heavy materials first (see `tools/blender-rain.py`), and take drivers off subdivision levels and turn GPU subdivision off, or the export is the bare cage.
+- Test characters beyond the MakeHuman heads: `tools/make-shapes-heads.ts` (ARKit and viseme blend shapes, `out/heads/male-arkit.glb`, `male-visemes.glb`). Downloaded ones (Mixamo, three.js samples, the VRM sample, Rocketbox, Rain) live in `data/avatars/`, each in its own folder, asked for before downloading.

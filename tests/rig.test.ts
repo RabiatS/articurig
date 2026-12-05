@@ -170,4 +170,25 @@ describe.skipIf(!HAVE_HEAD)("auto-rig on the MakeHuman head", async () => {
     }
     expect(BONES).toHaveLength(11);
   });
+
+  test("each lip holds its rim out to the corners, so an m seals across the mouth", () => {
+    // lip rims (skin at the mouth line, in front) from a fifth of the way to the corners almost to
+    // them: the lip's bone and the corners hold at least 0.7. Weighted from the midline alone they
+    // fell to 0.41, leaving the sides to the head and jaw: on an "m" with the jaw open they gaped.
+    const w = (i: number, b: number) => [0, 1, 2, 3].reduce((s, k) => s + (rig.joints[4 * i + k] === b ? rig.weights[4 * i + k] : 0), 0);
+    const c = lm.cornerL[2] > 0 ? lm.cornerL : lm.cornerR;
+    for (const f of [0.2, 0.4, 0.55, 0.7, 0.85]) {
+      const z = f * c[2], y = lm.stomion[1] + f * (c[1] - lm.stomion[1]), x = lm.stomion[0] + f * (c[0] - lm.stomion[0]);
+      let seen = 0;
+      for (const i of new Set(head.parts.skin)) {
+        const p = head.positions[i];
+        if (Math.abs(p[2] - z) > 0.15 || Math.abs(p[1] - y) > 0.3 || p[0] < x - 0.3) continue;
+        const corner = w(i, B.LipCorner_L) + w(i, B.LipCorner_R);
+        if (rig.surface.side[i] < 0.2) expect(w(i, B.UpperLip) + corner, `upper rim at ${f}`).toBeGreaterThan(0.7);
+        if (rig.surface.side[i] > 0.8) expect(w(i, B.LowerLip) + corner, `lower rim at ${f}`).toBeGreaterThan(0.7);
+        seen++;
+      }
+      expect(seen).toBeGreaterThan(3);
+    }
+  });
 });

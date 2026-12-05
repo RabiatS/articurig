@@ -6,7 +6,7 @@ Status: milestone 4 built, for animators. Bring your character (.glb or .fbx, a 
 
 [![The rigger marking nine points on a head, painting its skin weights, then the rigged head saying a line](docs/media/milestone-3-preview.gif)](updates/2026-12-03-milestone-3-any-head.mp4)
 
-Milestone 3 in 31 seconds: [watch it with sound](updates/2026-12-03-milestone-3-any-head.mp4) (the preview above is silent). Milestone 4: [a Mixamo character keeping its rig and dance](updates/2026-12-04-their-rig-kept.mp4), and [two characters' own blend shapes driven by a line](updates/2026-12-04-blend-shapes.mp4). Earlier updates: [milestone 2, the auto-rigged character](updates/2026-12-03-milestone-2-character.mp4) and [proof test 1, alignment to real recordings](updates/2026-12-03-proof-test-1.mp4). All of them are listed in [updates/](updates/README.md).
+Milestone 3 in 31 seconds: [watch it with sound](updates/2026-12-03-milestone-3-any-head.mp4) (the preview above is silent). Milestone 4: [a Mixamo character keeping its rig and dance](updates/2026-12-04-their-rig-kept.mp4), and [two characters' own blend shapes driven by a line](updates/2026-12-04-blend-shapes.mp4). Earlier updates: [milestone 2, the auto-rigged character](updates/2026-12-03-milestone-2-character.mp4) and [proof test 1, alignment to real recordings](updates/2026-12-03-proof-test-1.mp4). The whole story, every video with its pictures, is in [updates/](updates/README.md); the latest puts [CHIMERA's see-through head beside all three character styles](updates/2026-12-04-four-views.mp4).
 
 ## For animators
 
@@ -22,6 +22,8 @@ Open the rigger (`bun run viewer`, then `http://127.0.0.1:5320/?mode=rigger`) an
 5. **Rig and animate**, check the preview (it plays the downloaded file itself, with one of your body clips under the line if you like), then **Download**.
 
 The output is always .glb: Blender, Unity (glTFast), Unreal and Godot import it. From Maya, go through Blender or a glTF plugin.
+
+Tried on three free characters, each opened in Blender 5.3 with its animation on ([video](updates/2026-12-04-three-characters-blender.mp4)): the VRM1 sample (anime, driven through its VRoid mouth shapes), Microsoft Rocketbox (realistic, its ARKit shapes) and Blender Studio's Rain (stylised, rigged from nine points). `tools/blender-talk.py` renders any export the same way; `tools/blender-fbx2glb.py` brings an FBX with its textures beside it into .glb. "ARKit" means Apple's 52 face-shape names, the common naming across MetaHuman, Unity, Maya pipelines and VTuber tools: no Apple software is involved.
 
 ## Run it
 
@@ -59,11 +61,14 @@ src/rig/                 test head, landmarks, CHIMERA fit, auto-rig, retarget, 
                          bake settings (bake.ts), blend-shape characters (shapes.ts)
 tools/                   align.ts, eval-arctic.ts, make-character.ts, record-video.ts, snap.ts,
                          make-test-heads.ts, make-shapes-heads.ts, rig-head.ts, rig-test-heads.ts,
-                         validate-glb.ts
+                         validate-glb.ts; Blender scripts blender-talk.py (render an export),
+                         blender-fbx2glb.py, blender-rain.py; chimera-frames.ts and split-screen.sh
+                         (CHIMERA's head beside the Blender renders, one video)
 viewer/                  Vite page: CHIMERA's 3D head, the exported character, the rigger
 scripts/                 fetch-arctic.sh, fetch-makehuman.sh, proof.sh, animate.sh
 vendor/chimera/          CHIMERA (MIT), git submodule pinned to a commit
 docs/                    Brief, plan, status log
+updates/                 Progress: every update video and its pictures, oldest first in README.md
 data/, out/              Downloaded clips and generated files (not committed)
 ```
 
@@ -73,3 +78,4 @@ data/, out/              Downloaded clips and generated files (not committed)
 - Test audio: CMU ARCTIC (Carnegie Mellon University), free licence, fetched on demand.
 - Test head: MakeHuman base mesh hm08 and targets, CC0, fetched on demand.
 - Michelle, in the milestone 4 video: three.js's example character (from Mixamo), not in the repo.
+- In the Blender comparison and four-view videos and their pictures in `updates/`: Rain Rig (c) Blender Foundation, cloud.blender.org, CC-BY 4.0; Microsoft Rocketbox avatars, MIT; VRM1 sample (c) pixiv, VRM Public License.

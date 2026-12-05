@@ -29,7 +29,7 @@ import { arkitCurves, findShapes, REDUCE_WEIGHT, visemeCurves, type FoundShapes,
 import { BONE_COLORS, CharacterView } from "../Character.tsx";
 import { AudioClock, captureClock, capturing, WallClock, type Clock } from "../clock.ts";
 import { browserAnatomy } from "./anatomy.ts";
-import { animationOnly, buildMerged, buildRigged, buildShapes, exportGlb, findHeadBone, hasSkeleton, namedHeadBone, shapeMeshes, shapeView, type LineClip, type Merged, type Rigged, type ShapeLine } from "./export.ts";
+import { animationOnly, buildMerged, buildRigged, buildShapes, exportGlb, findHeadBone, hasSkeleton, mouthView, namedHeadBone, shapeMeshes, type LineClip, type Merged, type Rigged, type ShapeLine } from "./export.ts";
 import { loadHead, partIn, type LoadedHead } from "./head.ts";
 import { CLICK_COLORS, RigStage, type V3 } from "./stage.ts";
 import { lineFromRecording, MAX_SPEECH_S } from "./voice.ts";
@@ -78,6 +78,8 @@ interface Settings {
 const DEFAULT_SETTINGS: Settings = { fps: 30, gain: { ...UNIT_GAINS }, leadMs: 0, smoothMs: 0, reduce: true, batch: false, output: "character" };
 const GAIN_LABEL: Record<GainGroup, string> = { jaw: "Jaw", lips: "Lips", corners: "Corners", tongue: "Tongue", larynx: "Larynx" };
 const sameSettings = (a: Settings, b: Settings) => JSON.stringify(a) === JSON.stringify(b);
+/** after the next frame: React has rendered what was just set and run its effects */
+const settled = () => new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 
 interface Result {
   /** the file to download (the animation alone when asked for) */
@@ -183,17 +185,6 @@ function viewFor(step: ClickKey | null, c: Partial<Clicks>, unit: number): { vie
     default:
       return { view: "result", target: at(0.02, -0.02), cut: false };
   }
-}
-
-/** The shape that best shows where the mouth is: jaw-open, else the open "aa". */
-function mouthShape(f: FoundShapes): { mesh: number; morph: string } | null {
-  for (const key of ["jawOpen", "aa", "A", "O", "E"]) {
-    const m = f.meshes.find((x) => x.map[key]);
-    if (m) return { mesh: m.mesh, morph: m.map[key] };
-  }
-  const m = f.meshes[0];
-  const morph = m && Object.values(m.map)[0];
-  return morph ? { mesh: m.mesh, morph } : null;
 }
 
 export function Rigger() {
@@ -315,8 +306,7 @@ export function Rigger() {
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage || !head || !found || !shapeMode) return;
-    const m = mouthShape(found);
-    const v = m && shapeView(head.parts[m.mesh], m.morph);
+    const v = mouthView(head.parts, found);
     stage.setCut(false, 0);
     stage.showMarkers(false);
     if (v) stage.faceMouth(v.stomion as V3, v.k);
@@ -342,8 +332,10 @@ export function Rigger() {
   const down = useRef<[number, number] | null>(null);
 
   function setRole(i: number, role: Role) {
-    if (!head) return;
-    head.parts[i].role = role;
+    // the live head, not this render's: window.__rigger can call an older copy of this function
+    const h = state.current.head;
+    if (!h) return;
+    h.parts[i].role = role;
     stageRef.current?.setRoles();
     bump((n) => n + 1);
   }
@@ -468,8 +460,7 @@ export function Rigger() {
       setBusy("Writing the .glb…");
       const t1 = performance.now();
       const built = buildShapes(h.scene, h.animations, h.parts, f, lines, s.reduce);
-      const m = mouthShape(f);
-      const view = m ? shapeView(h.parts[m.mesh], m.morph) : null;
+      const view = mouthView(h.parts, f);
       const line = await getLine(lid);
       const { batch: _b, output: _o, ...bake } = s;
       const extras = {
@@ -604,8 +595,9 @@ export function Rigger() {
   useEffect(() => {
     window.__rigger = {
       ready: true,
-      loadUrl: async (url, name) => open(await (await get(url)).arrayBuffer(), name ?? url.split("/").pop()!),
-      loadBase64: async (b64, name) => open(Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0)).buffer, name),
+      // both return once the page has rendered the new head, so the calls after them see it
+      loadUrl: async (url, name) => open(await (await get(url)).arrayBuffer(), name ?? url.split("/").pop()!).then(settled),
+      loadBase64: async (b64, name) => open(Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0)).buffer, name).then(settled),
       parts: () => (state.current.head?.parts ?? []).map((p) => ({ name: p.name, role: p.role, vertices: p.vertices })),
       setRole: (name, role) => {
         const i = state.current.head?.parts.findIndex((p) => p.name === name) ?? -1;
