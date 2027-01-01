@@ -1,7 +1,7 @@
 /**
  * The proof-test viewer. `?line=<id>` picks an aligned line from out/aligned, `?mode=` picks the view:
  *
- * - `compare` (default): the actor's recording, with two heads: CHIMERA's motion on its own clock
+ * - `compare`: the actor's recording, with two heads: CHIMERA's motion on its own clock
  *   (left) and the same motion aligned to the recording (right).
  * - `aligned`: the recording and the aligned head alone, larger.
  * - `chimera`: CHIMERA's own voice and its own motion: the source the alignment starts from.
@@ -9,7 +9,7 @@
  *   a three-quarter view and a cutaway with CHIMERA's vocal tract drawn over the cut.
  * - `rig`: the auto-rig's skin weights and bones, the line playing silently on a loop.
  * - `title`, `end`, `title2`, `end2`, `title3`, `end3`: the video's cards (proof test 1, milestones 2 and 3).
- * - `rigger`: rig any head in the browser (viewer/src/rigger/Rigger.tsx).
+ * - `rigger` (default): rig any head in the browser (viewer/src/rigger/Rigger.tsx).
  *
  * `&glb=<url>` plays another exported head in the `character` and `rig` modes (a head the rigger
  * exported, served from out/rigged at /rigged/). `&under=<clip>` plays one of that character's own
@@ -529,6 +529,6 @@ function isCard(m: Mode): m is CardKind {
 }
 
 export function mount(root: HTMLElement): void {
-  const mode = new URLSearchParams(location.search).get("mode");
+  const mode = new URLSearchParams(location.search).get("mode") || "rigger";
   createRoot(root).render(mode === "rigger" ? <Rigger /> : <App />);
 }

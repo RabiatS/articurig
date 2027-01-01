@@ -1,5 +1,32 @@
 # Status
 
+## 1 Jan 2027, ready for other people to use
+
+Rabiat wants animators to be able to use it: fix the samples, add help, add a licence, put it on GitHub.
+
+Found first, following the README in a clean copy: the page was blank until CHIMERA's engine was built with Rust (the animator section didn't say), and the sample buttons had no files. Built as a static site it needed no server, so the way in is a web page, not a download.
+
+Done and verified:
+
+- The app opens on the rigger with a three-step start card, and runs as plain files from a subfolder (`bun run build:site`, 5.5 MB). `samples/` holds two heads with their points, one with ARKit shapes, and two CMU ARCTIC lines.
+- Help: a guide with pictures, ten common problems, and "Report it" links that open a filled-in GitHub issue. Errors point to both.
+- LICENSE (MIT), THIRD-PARTY.md, an issue form, a README that starts with what it does. `bun run setup` and `bun run start`; a missing engine now says so instead of a blank page.
+- `tools/site-check.ts` clicks through the built site in Chrome: a sample, a marked head, its own recording (an .m4a), both downloads, the help, a bad file. No missing files and no request to any other host.
+
+Not verified:
+
+- The GitHub Pages workflow: it does nothing while the repo is private, so it has never run.
+- Safari and Firefox. Phones: the layout is for a computer.
+- No animator has used it. The help's advice on lips tearing and lying-down characters is written from how the rig works, not from reports.
+- Unity and Unreal.
+
+Next:
+
+1. Make the repo public and turn on Pages (Rabiat's decision: the whole history goes public with it).
+2. Watch one animator use it without help.
+3. Blinks and small head movement in the samples and videos.
+4. Rain's corners on bilabials.
+
 ## 4 Dec 2026, more people and styles, front and side
 
 Rabiat asked for more diverse characters, seen from the side, then for a mix with the top styles of animation (realistic, anime, stop motion). She picked six Rocketbox characters from their previews before anything was downloaded.
@@ -46,11 +73,7 @@ Decisions:
 - Rabiat, 4 Dec: more diverse characters, shown from the side, mixed with the top styles of animation.
 - The styles are looks applied to the same exports in Blender, not other rigs: what ArticuRig writes is the same file in every look.
 
-Next:
-
-1. Rain's corners on bilabials (the tooth tips on "m").
-2. Open the exports in Unity or Unreal.
-3. Pushed to the private repo on 1 Jan 2027 as a backup, without a ship-check, at Rabiat's request (the December audit of 86066ad stopped without a verdict). Run one before the repo goes public or the app is hosted.
+Next: carried into the entry above. Pushed to the private repo on 1 Jan 2027 as a backup, without a ship-check, at Rabiat's request (the December audit of 86066ad stopped without a verdict). Run one before the repo goes public or the app is hosted.
 
 ## 4 Dec 2026, three free characters in Blender
 

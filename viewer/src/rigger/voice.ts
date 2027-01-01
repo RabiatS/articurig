@@ -18,7 +18,7 @@ let api: Promise<ChimeraVoiceApi> | null = null;
 function voiceApi(): Promise<ChimeraVoiceApi> {
   api ??= (async () => {
     const g2p = new EnglishG2P();
-    await g2p.load("/data/cmudict.txt.gz");
+    await g2p.load(`${import.meta.env.BASE_URL}data/cmudict.txt.gz`);
     return {
       module: chimeraModule(),
       toPhrases: (t: string) => g2p.toPhrases(t) as never,

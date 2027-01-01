@@ -2,15 +2,19 @@
 
 Auto-rig a realistic character's mouth and animate jaw, tongue, lips and larynx from a voice recording plus its script, using the [CHIMERA](https://github.com/jamesondh/chimera-vocal-synth) physical vocal tract model.
 
-Status: milestone 4 built, for animators. Bring your character (.glb or .fbx, a Mixamo download works) and your recording with its script; ArticuRig gives the character back with its own skeleton, weights and clips, plus the line as a clip of its own. Characters with ARKit or viseme blend shapes need no setup at all. Everything runs in the browser (alignment: 23 ms median error; anatomy fit: 1.9 to 3.2 mm on the test heads; every file passes the Khronos validator). See [docs/status.md](docs/status.md) and [docs/plan.md](docs/plan.md).
+**Make a 3D character say your line.** Bring a character and a voice recording, and get the character back as an animated .glb with its jaw, lips, tongue and throat moving. It runs in the browser: no account, nothing uploaded.
+
+**Use it:** https://rabiats.github.io/articurig/ (live once this repo is public; until then, [run it yourself](#run-it-yourself))
 
 [![The rigger marking nine points on a head, painting its skin weights, then the rigged head saying a line](docs/media/milestone-3-preview.gif)](updates/2026-12-03-milestone-3-any-head.mp4)
 
-Milestone 3 in 31 seconds: [watch it with sound](updates/2026-12-03-milestone-3-any-head.mp4) (the preview above is silent). Milestone 4: [a Mixamo character keeping its rig and dance](updates/2026-12-04-their-rig-kept.mp4), and [two characters' own blend shapes driven by a line](updates/2026-12-04-blend-shapes.mp4). Earlier updates: [milestone 2, the auto-rigged character](updates/2026-12-03-milestone-2-character.mp4) and [proof test 1, alignment to real recordings](updates/2026-12-03-proof-test-1.mp4). The whole story, every video with its pictures, is in [updates/](updates/README.md); the latest puts [CHIMERA's see-through head beside all three character styles](updates/2026-12-04-four-views.mp4).
+**Get help:** press Help in the app for a picture guide and common problems, or [report a problem](https://github.com/RabiatS/articurig/issues/new/choose).
+
+It's early. It speaks English only, moves the mouth and throat but not the eyes or brows, and the results have been opened in Blender but not yet in Unity or Unreal. Sounds land a median of 23 ms from where they are in the test recordings. More: [every progress video](updates/README.md), including [one line in six looks](updates/2026-12-04-styles-front-and-side.mp4) and [a Mixamo character keeping its own rig and dance](updates/2026-12-04-their-rig-kept.mp4); [status log](docs/status.md); [plan](docs/plan.md).
 
 ## For animators
 
-Open the rigger (`bun run viewer`, then `http://127.0.0.1:5320/?mode=rigger`) and drop in your character.
+Open the app and drop in your character, or press "Try it with a sample" first.
 
 1. **Your character**, .glb or .fbx, standing upright and facing +Z (glTF's way; any units). What happens depends on what it has:
    - **ARKit or viseme blend shapes** (`jawOpen`, `mouthFunnel`...; Ready Player Me's `viseme_aa`, VRChat's `vrc.v_aa`, VRoid's `Fcl_MTH_A`, VRM's `aa`): found by name, nothing to mark. The line drives them and nothing else in the file changes. ARKit shapes follow CHIMERA's jaw, lips and tongue frame by frame; visemes peak in the middle of each sound, one key per sound when you ask for fewer keys.
@@ -21,11 +25,24 @@ Open the rigger (`bun run viewer`, then `http://127.0.0.1:5320/?mode=rigger`) an
 4. **Animation settings**: frame rate (24, 25, 30, 60), fewer keys to edit or one per frame, the mouth's lead on the sound (animators often put it a frame or two early), smoothing, strength per group (jaw, lips, corners, tongue, larynx), every recording as its own clip in one file, and the whole character or the skeleton and clips alone.
 5. **Rig and animate**, check the preview (it plays the downloaded file itself, with one of your body clips under the line if you like), then **Download**.
 
-The output is always .glb: Blender, Unity (glTFast), Unreal and Godot import it. From Maya, go through Blender or a glTF plugin.
+The output is always .glb: Blender imports it (tested in 5.3); Unity (glTFast), Unreal and Godot read .glb too, not tested yet. From Maya, go through Blender or a glTF plugin.
 
 Tried on three free characters, each opened in Blender 5.3 with its animation on ([video](updates/2026-12-04-three-characters-blender.mp4)): the VRM1 sample (anime, driven through its VRoid mouth shapes), Microsoft Rocketbox (realistic, its ARKit shapes) and Blender Studio's Rain (stylised, rigged from nine points). `tools/blender-talk.py` renders any export the same way; `tools/blender-fbx2glb.py` brings an FBX with its textures beside it into .glb. "ARKit" means Apple's 52 face-shape names, the common naming across MetaHuman, Unity, Maya pipelines and VTuber tools: no Apple software is involved.
 
-## Run it
+## Run it yourself
+
+Needs [Bun](https://bun.sh) and [Rust](https://rustup.rs) with the `wasm32-unknown-unknown` target (`rustup target add wasm32-unknown-unknown`).
+
+```sh
+git clone https://github.com/RabiatS/articurig.git
+cd articurig
+bun run setup               # once: fetches CHIMERA, installs, builds the voice engine (about a minute)
+bun run start               # then open http://127.0.0.1:5320/
+```
+
+`bun run build:site` writes the app as plain files in `dist/site`, to put on any web host. `bun tools/site-check.ts` clicks through it. On GitHub, `.github/workflows/site.yml` does the same on every push to main, once the repo is public and Pages is set to GitHub Actions.
+
+## Develop it
 
 Needs Bun and Rust with the `wasm32-unknown-unknown` target (Homebrew: `brew install bun rustup`, then `rustup default stable` and `rustup target add wasm32-unknown-unknown`). Homebrew's rustup is keg-only: put `/opt/homebrew/opt/rustup/bin` on PATH.
 
@@ -48,7 +65,7 @@ bun tools/validate-glb.ts out/rigged/*.glb   # Khronos glTF validator
 bun run test
 ```
 
-Viewer modes: `rigger` (load a character, mark its points or use its blend shapes, rig, preview, download), `character` (an exported .glb, front and cutaway with CHIMERA's vocal tract over the cut; `&glb=/rigged/<file>` plays one the rigger made, `&under=<clip>` with one of its own clips under the line, `&shapes=<set>` one whose blend shapes were driven), `rig` (skin weights by bone), `compare` (unaligned vs aligned CHIMERA heads on the actor's audio), `aligned`, `chimera` (CHIMERA's own voice), and the video cards `title`, `end`, `title2`, `end2`, `title3`, `end3`. `bun tools/snap.ts --mode character --line bdl_a0001 --times 0.5,1.2` saves full-size stills.
+Viewer modes (`?mode=`): `rigger` (the default: load a character, mark its points or use its blend shapes, rig, preview, download), `character` (an exported .glb, front and cutaway with CHIMERA's vocal tract over the cut; `&glb=/rigged/<file>` plays one the rigger made, `&under=<clip>` with one of its own clips under the line, `&shapes=<set>` one whose blend shapes were driven), `rig` (skin weights by bone), `compare` (unaligned vs aligned CHIMERA heads on the actor's audio), `aligned`, `chimera` (CHIMERA's own voice), and the video cards `title`, `end`, `title2`, `end2`, `title3`, `end3`. `bun tools/snap.ts --mode character --line bdl_a0001 --times 0.5,1.2` saves full-size stills.
 
 ## What is here
 
@@ -68,15 +85,18 @@ tools/                   align.ts, eval-arctic.ts, make-character.ts, record-vid
 viewer/                  Vite page: CHIMERA's 3D head, the exported character, the rigger
 scripts/                 fetch-arctic.sh, fetch-makehuman.sh, proof.sh, animate.sh
 vendor/chimera/          CHIMERA (MIT), git submodule pinned to a commit
+samples/                 The sample heads and lines the app offers, and its help pictures
 docs/                    Brief, plan, status log
 updates/                 Progress: every update video and its pictures, oldest first in README.md
 data/, out/              Downloaded clips and generated files (not committed)
 ```
 
-## Credits
+## Licence and credits
+
+ArticuRig is [MIT](LICENSE): use it for anything, including paid work. What you make with it is yours. Everything it builds on is listed in [THIRD-PARTY.md](THIRD-PARTY.md).
 
 - CHIMERA by Jameson Hodge, MIT. The exporter's recorders follow its CLI's.
-- Test audio: CMU ARCTIC (Carnegie Mellon University), free licence, fetched on demand.
-- Test head: MakeHuman base mesh hm08 and targets, CC0, fetched on demand.
+- Test audio: CMU ARCTIC (Carnegie Mellon University), free licence, two clips in `samples/`, the rest fetched on demand.
+- Test head: MakeHuman base mesh hm08 and targets, CC0, fetched on demand; the sample heads are made from it.
 - Michelle, in the milestone 4 video: three.js's example character (from Mixamo), not in the repo.
 - In the Blender comparison and four-view videos and their pictures in `updates/`: Rain Rig (c) Blender Foundation, cloud.blender.org, CC-BY 4.0; Microsoft Rocketbox avatars, MIT; VRM1 sample (c) pixiv, VRM Public License.

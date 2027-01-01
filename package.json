@@ -5,6 +5,9 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
+    "setup": "git submodule update --init && bun install && bun run chimera:wasm",
+    "start": "bun run viewer",
+    "build:site": "vite build --config viewer/vite.config.ts",
     "chimera:wasm": "cd vendor/chimera && bun install && bun run wasm",
     "export:build": "cd crates/chimera-export && cargo build --release",
     "test": "bun test ./tests/",

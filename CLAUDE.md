@@ -16,6 +16,8 @@ Auto-rig a realistic character's mouth and animate jaw, tongue, lips and larynx 
 
 ## Layout and conventions
 
+- The app for users is the rigger, built as a static site (`bun run build:site` to `dist/site`, GitHub Pages through `.github/workflows/site.yml`). It lives in a subfolder there: fetch the page's own files through `import.meta.env.BASE_URL`, never from `/`. After changing the rigger, serve the build and run `bun tools/site-check.ts`. It must make no request to another host: the help promises nothing is uploaded.
+- `samples/` is committed and is all the site ships; help text is in `viewer/src/rigger/Help.tsx`, its pictures (from `site-check.ts --shots`) in `samples/help/`. Keep LICENSE and THIRD-PARTY.md right when adding a dependency or sample.
 - `out/` and `data/` are generated or downloaded and gitignored. `scripts/proof.sh` rebuilds them.
 - Alignment quality is measured, not eyeballed: `bun tools/eval-arctic.ts` before and after any change to features, DTW or maps. Current baseline: 23 ms median, 92% within 80 ms.
 - The viewer's `?capture` mode hands the clock to `tools/record-video.ts`; keep every animated thing reading the clock or requestAnimationFrame so captures stay frame-exact.

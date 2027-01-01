@@ -31,13 +31,18 @@ import { AudioClock, captureClock, capturing, WallClock, type Clock } from "../c
 import { browserAnatomy } from "./anatomy.ts";
 import { animationOnly, buildMerged, buildRigged, buildShapes, exportGlb, findHeadBone, hasSkeleton, mouthView, namedHeadBone, shapeMeshes, type LineClip, type Merged, type Rigged, type ShapeLine } from "./export.ts";
 import { loadHead, partIn, type LoadedHead } from "./head.ts";
+import { Help, QuickStart, reportUrl } from "./Help.tsx";
 import { CLICK_COLORS, RigStage, type V3 } from "./stage.ts";
 import { lineFromRecording, MAX_SPEECH_S } from "./voice.ts";
 
-const SAMPLES: { id: string; label: string; note: string; body: BodyName }[] = [
+/** where the page's own files are: beside it, wherever it is hosted */
+const BASE = import.meta.env.BASE_URL;
+
+const SAMPLES: { id: string; label: string; note: string; body: BodyName; /** no points to mark */ shapes?: true; /** a test case for us, not for the buttons */ hidden?: true }[] = [
   { id: "female", label: "Female", note: "stored in cm under a 0.01 node; teeth in one mesh", body: "female" },
-  { id: "dense-cm", label: "Dense", note: "4× the triangles, centimetres, a seam through the lips", body: "female" },
+  { id: "dense-cm", label: "Dense", note: "4× the triangles, centimetres, a seam through the lips", body: "female", hidden: true },
   { id: "male", label: "Male", note: "the milestone 2 head, one mesh per part", body: "male" },
+  { id: "male-arkit", label: "With face shapes", note: "has ARKit blend shapes of its own: no points to mark", body: "male", shapes: true },
 ];
 
 const ROLE_LABEL: Record<Role, string> = { skin: "Skin", teeth: "Teeth (both)", upperTeeth: "Upper teeth", lowerTeeth: "Lower teeth", tongue: "Tongue", rigid: "Rides the head" };
@@ -148,7 +153,7 @@ const own = new Map<string, LineInfo>();
 function getLine(id: string): Promise<LineInfo> {
   const mine = own.get(id);
   if (mine) return Promise.resolve(mine);
-  if (!lines.has(id)) lines.set(id, get(`/lines/${id}/line.json`).then(async (r) => ({ id, ...(await r.json()) })));
+  if (!lines.has(id)) lines.set(id, get(`${BASE}lines/${id}/line.json`).then(async (r) => ({ id, ...(await r.json()) })));
   return lines.get(id)!;
 }
 
@@ -214,6 +219,7 @@ export function Rigger() {
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [useShapes, setUseShapes] = useState(true);
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setSettings((s) => ({ ...s, [k]: v }));
+  const [help, setHelp] = useState(false);
   const audioRef = useRef<HTMLAudioElement>(null);
   const [clock, setClock] = useState<Clock | null>(null);
   // a character with mouth blend shapes of its own (ARKit, visemes) is driven through them: no points
@@ -239,7 +245,7 @@ export function Rigger() {
   // the lines to choose from
   useEffect(() => {
     (async () => {
-      const ids = (await (await get("/lines/index.json")).json()) as string[];
+      const ids = (await (await get(`${BASE}lines/index.json`)).json()) as string[];
       const infos = await Promise.all(ids.map(getLine));
       setLineIds((mine) => [...mine.filter((l) => own.has(l.id)), ...infos.map((l) => ({ id: l.id, label: lineLabel(l) }))]);
     })().catch(() => {});
@@ -262,11 +268,11 @@ export function Rigger() {
       setSampleClicks(null);
       if (sample) {
         setBody(sample.body);
-        const c = await fetch(`/heads/${sample.id}.clicks.json`).then((r) => (r.ok ? r.json() : null));
+        const c = sample.shapes ? null : await fetch(`${BASE}heads/${sample.id}.clicks.json`).then((r) => (r.ok ? r.json() : null));
         setSampleClicks(c);
       }
     } catch (e) {
-      setError(`Could not read ${name}: ${e instanceof Error ? e.message : String(e)}`);
+      setError(`Could not open ${name}. It may be damaged, or not really a .glb or .fbx: try exporting it again. (${e instanceof Error ? e.message : String(e)})`);
     } finally {
       setBusy(null);
     }
@@ -274,7 +280,7 @@ export function Rigger() {
 
   async function openSample(id: string) {
     const s = SAMPLES.find((x) => x.id === id)!;
-    await open(await (await get(`/heads/${id}.glb`)).arrayBuffer(), `${id}.glb`, s);
+    await open(await (await get(`${BASE}heads/${id}.glb`)).arrayBuffer(), `${id}.glb`, s);
   }
 
   // a head named in the address loads at the start
@@ -654,7 +660,15 @@ export function Rigger() {
         <span className="ar-mark">ArticuRig</span>
         <span className="ar-kicker">The rigger</span>
         <span className="ar-headline">Your character and your line: mark a few points (none if it has blend shapes), get back a .glb that says it</span>
+        {!demo && (
+          <span className="rg-help-open">
+            <Chip toggle={false} onClick={() => setHelp(true)}>
+              Help
+            </Chip>
+          </span>
+        )}
       </header>
+      <Help open={help} onClose={() => setHelp(false)} />
       <div className="rg-body">
         <aside className="rg-panel">
           <section className="rg-sec">
@@ -662,7 +676,7 @@ export function Rigger() {
               <i>1</i> Head
             </h3>
             <div className="rg-row">
-              {SAMPLES.map((s) => (
+              {SAMPLES.filter((s) => !s.hidden).map((s) => (
                 <Chip key={s.id} toggle={false} on={head?.name === `${s.id}.glb`} title={s.note} onClick={() => openSample(s.id)}>
                   {s.label}
                 </Chip>
@@ -672,7 +686,7 @@ export function Rigger() {
                 <input type="file" accept=".glb,.gltf,.fbx,model/gltf-binary" onChange={(e) => e.target.files?.[0]?.arrayBuffer().then((b) => open(b, e.target.files![0].name))} />
               </label>
             </div>
-            <p className="rg-note">{head ? `${head.name}: ${head.parts.length} meshes, ${head.parts.reduce((s, p) => s + p.vertices, 0).toLocaleString()} vertices` : "Drop a .glb or .fbx anywhere (a Mixamo character works), open one, or try a test head. It should stand upright and face +Z, as glTF expects."}</p>
+            <p className="rg-note">{head ? `${head.name}: ${head.parts.length} meshes, ${head.parts.reduce((s, p) => s + p.vertices, 0).toLocaleString()} vertices` : "Drop a .glb or .fbx anywhere (a Mixamo character works), open one, or try a sample. It should stand upright and face +Z, as glTF expects."}</p>
             {head && head.missingTextures.length > 0 && (
               <p className="rg-note">
                 {head.missingTextures.length === 1 ? "1 texture" : `${head.missingTextures.length} textures`} sit beside the file and can't be read from here ({head.missingTextures.slice(0, 3).join(", ")}
@@ -761,7 +775,7 @@ export function Rigger() {
                   </Chip>
                   {sampleClicks && (
                     <Chip toggle={false} onClick={() => setClicks(sampleClicks)}>
-                      Use the test clicks
+                      Mark them for me
                     </Chip>
                   )}
                 </div>
@@ -1018,7 +1032,19 @@ export function Rigger() {
             </section>
           )}
           {busy && <p className="rg-busy">{busy}</p>}
-          {error && <p className="rg-error">{error}</p>}
+          {error && (
+            <p className="rg-error" role="alert">
+              {error}
+              <span className="rg-error-links">
+                <button type="button" onClick={() => setHelp(true)}>
+                  Common problems
+                </button>
+                <a href={reportUrl(error)} target="_blank" rel="noreferrer">
+                  Report it
+                </a>
+              </span>
+            </p>
+          )}
         </aside>
 
         <main className="rg-main">
@@ -1035,6 +1061,7 @@ export function Rigger() {
               />
             </Screen>
           </div>
+          {!head && !demo && <QuickStart onSample={() => openSample("male-arkit").catch((e) => setError(String(e)))} onHelp={() => setHelp(true)} />}
           {tab === "preview" && result && (
             <div className="rg-preview">
               <div className="rg-preview-heads">
@@ -1057,7 +1084,7 @@ export function Rigger() {
               </div>
               <div className="rg-preview-foot">
                 <span className="ar-line">“{result.line.text}”</span>
-                {!capturing && <audio ref={audioRef} src={result.line.audioUrl ?? `/lines/${result.line.id}/${result.line.actor.file}`} controls autoPlay className="ar-audio" />}
+                {!capturing && <audio ref={audioRef} src={result.line.audioUrl ?? `${BASE}lines/${result.line.id}/${result.line.actor.file}`} controls autoPlay className="ar-audio" />}
               </div>
             </div>
           )}

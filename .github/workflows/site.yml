@@ -1,0 +1,40 @@
+# Builds the rigger as a static site and puts it on GitHub Pages. Does nothing while the repo is private.
+name: Website
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: site
+  cancel-in-progress: true
+jobs:
+  build:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - run: npm install -g bun@1.4.5
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+      - run: bun install --frozen-lockfile
+      - run: bun run chimera:wasm
+      - run: bun run typecheck
+      - run: bun run build:site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -654,3 +654,166 @@ body,
     transition: none;
   }
 }
+
+/* ---- help: the start card, the guide, and where to report a problem */
+.rg-help-open {
+  margin-left: auto;
+}
+
+.rg-main {
+  position: relative;
+}
+
+.rg-start {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(480px, 88%);
+  height: fit-content;
+  color: var(--ink);
+}
+
+.rg-start h2,
+.rg-help h2 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--white);
+  text-wrap: balance;
+}
+
+.rg-start ol {
+  margin: 18px 0 22px;
+  padding-left: 22px;
+  display: grid;
+  gap: 10px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.rg-start li::marker {
+  color: var(--amber);
+}
+
+.rg-start p {
+  margin: 18px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--label-quiet);
+}
+
+.rg-start .chip,
+.rg-help .chip {
+  cursor: pointer;
+}
+
+.rg-error-links {
+  display: flex;
+  gap: 14px;
+  margin-top: 6px;
+}
+
+.rg-error-links button,
+.rg-error-links a,
+.rg-help a {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.rg-help {
+  width: min(820px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  background: #050b10;
+  color: var(--ink);
+  font-family: Archivo, system-ui, sans-serif;
+  font-size: 14.5px;
+  line-height: 1.55;
+}
+
+.rg-help::backdrop {
+  background: rgba(0, 0, 0, 0.72);
+}
+
+.rg-help-in {
+  padding: 24px 28px 28px;
+}
+
+.rg-help header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.rg-help h3 {
+  margin: 26px 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--white);
+}
+
+.rg-help p {
+  margin: 0;
+}
+
+.rg-help-steps {
+  list-style: none;
+  margin: 20px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 20px;
+}
+
+.rg-help-steps li {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
+}
+
+.rg-help-steps h3 {
+  margin-top: 0;
+}
+
+.rg-help-steps img {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--frame);
+}
+
+.rg-help-faq details {
+  border-top: 1px solid var(--frame);
+}
+
+.rg-help-faq summary {
+  padding: 9px 0;
+  cursor: pointer;
+}
+
+.rg-help-faq p {
+  padding: 0 0 12px 18px;
+  color: var(--label);
+}
+
+.rg-help .rg-help-credit {
+  margin-top: 22px;
+  padding-top: 14px;
+  border-top: 1px solid var(--frame);
+  font-size: 13px;
+  color: var(--label-quiet);
+}
+
+@media (max-width: 720px) {
+  .rg-help-steps li {
+    grid-template-columns: 1fr;
+  }
+}
