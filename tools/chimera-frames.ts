@@ -3,12 +3,14 @@
  * characters' frames sit next to it, see tools/split-screen.sh).
  *
  *   bun tools/chimera-frames.ts --line slt_a0002 [--out out/blender/frames-chimera] [--size 640x800]
- *     [--fps 30] [--frames 114] [--own]
+ *     [--fps 30] [--frames 114] [--own] [--side]
  *
  * Frame f is the line at f/fps seconds on the actor's clock (the motion aligned to the recording),
  * as the Blender frames are; --own shows CHIMERA's own timing instead. Only the head is drawn: the
  * viewer's header, curves and transcript are hidden, and so is the panel's title (the split screen
- * labels each panel itself). Needs the viewer running (bun run viewer) and Google Chrome; the clock
+ * labels each panel itself). --side keeps the head in profile: CHIMERA's view opens on its side view
+ * and turns to show the face, and a click as it starts stops the turn (a press on its orbit controls
+ * ends any camera move). Needs the viewer running (bun run viewer) and Google Chrome; the clock
  * is stepped frame by frame the way tools/record-video.ts does it.
  */
 import { chromium } from "playwright-core";
@@ -73,6 +75,13 @@ for (let i = 0; i < 400 && !(await page.evaluate(() => (window as unknown as Win
   await page.waitForTimeout(25);
 }
 const duration = await page.evaluate(() => (window as unknown as Win).__articurig.duration ?? 3);
+if (process.argv.includes("--side")) {
+  // the first frame poses the head side-on and starts its turn; a press on the canvas stops it there
+  for (let i = 0; i < 2; i++) await page.evaluate(() => (window as unknown as Win).__step(1000 / 60));
+  await page.mouse.move(W / 2, H / 2);
+  await page.mouse.down();
+  await page.mouse.up();
+}
 const frames = Number(arg("--frames", String(Math.ceil(duration * fps) + 1)));
 // settle: layout and the head's opening camera move
 for (let i = 0; i < 90; i++) await page.evaluate(() => (window as unknown as Win).__step(1000 / 60));

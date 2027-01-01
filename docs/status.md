@@ -1,5 +1,57 @@
 # Status
 
+## 4 Dec 2026, more people and styles, front and side
+
+Rabiat asked for more diverse characters, seen from the side, then for a mix with the top styles of animation (realistic, anime, stop motion). She picked six Rocketbox characters from their previews before anything was downloaded.
+
+What exists:
+
+- Six Microsoft Rocketbox characters (MIT) in `data/avatars/rocketbox-<name>/`: Female_Party_02, Female_Adult_03, Female_Adult_06, Male_Adult_04, Male_Adult_19, Male_Child_02. Each is the `_facial` FBX plus colour, normal and opacity textures; the specular maps are left out (glTF doesn't use them). About 60 MB each. Converted with `tools/blender-fbx2glb.py`, rigged with `tools/rig-head.ts`: the women on `slt_a0002`, the men and the boy on `bdl_a0001` (CMU ARCTIC has no child voice).
+- `tools/blender-talk.py`:
+  - `--turn` swings the camera and lights round the head; `-80` matches CHIMERA's profile.
+  - It aims at the head's own skin, not the head bone.
+  - `--style clay` (stop motion) or `cel` (flat fills, two tones, Freestyle ink, no ink on blended hair cards), with `--gain`/`--sat` for cel fills.
+  - `--step 2` animates on twos with light and camera flicker; `--samples` sets the render quality.
+- `tools/chimera-frames.ts --side` (CHIMERA's head in profile: a click as its opening turn starts stops it side-on).
+- `tools/grid-video.py people|styles`: characters front and side in a 3 by 2 grid, one or two voices taking turns.
+- Videos: [people](../updates/2026-12-04-people-front-and-side.mp4) (8.8 s) and [styles](../updates/2026-12-04-styles-front-and-side.mp4) (5 s), both 1920x1040 with sound, on the progress page.
+- Renders: 20 sequences in `out/blender/cast/`, `--size 480x600 --samples 32`. Realistic: `--height 0.34 --up 0.07` (the boy 0.30 and 0.06). Rain and the VRM: 0.46 and 0.06. Fronts `--turn 0`, sides `--turn -80`. The anime is the VRM with `--style cel --look standard --transparent`; the 2D cartoon is Rain with `--style cel --look standard --gain 2.8 --sat 0.45 --transparent`; the stop motion is Female_Adult_06 with `--style clay --step 2`. About 8 minutes, four at a time.
+
+Verified (4 Dec):
+
+- All six found 15 of 15 of the ARKit shapes ArticuRig drives. Every export passes the validator with 0 errors and 0 warnings (Female_Adult_03: 6 infos, unused UV sets).
+- All 20 sequences rendered in full (114 frames on SLT's line, 98 on BDL's).
+- Stills checked:
+  - people at 6.3 s: the bottom row talks, the top row is at rest;
+  - styles at 2.45 s ("Tom"): CHIMERA and the five looks together;
+  - every side view faces right, as CHIMERA's does.
+- `bun run test` 59 pass, `bun run typecheck` clean.
+
+Found on the way:
+
+- zsh does not split an unquoted `$VAR` into words: options passed to Blender that way arrived as one argument, and the script quietly fell back to its defaults (every frame, front view). Pass them as an array.
+- Rocketbox's head bone sits 5.6 cm to one side of the face, so the camera now aims at the head's skin.
+- A cel fill shows a texture unlit. Rain's skin is painted as a darker, more saturated albedo than she looks under lights (the first 2D cartoon came out tan), hence `--gain` and `--sat`.
+- At a straight 90 degrees Male_Adult_19's keffiyeh hides his face: side views use 80.
+- Freestyle drew every hair card's edge: alpha-blended materials get no ink.
+
+Not verified:
+
+- The clay look (textures shrunk to 192 px, thumbprint bumps, subsurface) has not been judged by anyone who does stop motion; its eyes are soft.
+- The anime ink is Freestyle's, not the VRM's own MToon outline.
+- Rocketbox hair is cards; side-on and close up (Female_Party_02, Male_Adult_04) some card edges show.
+
+Decisions:
+
+- Rabiat, 4 Dec: more diverse characters, shown from the side, mixed with the top styles of animation.
+- The styles are looks applied to the same exports in Blender, not other rigs: what ArticuRig writes is the same file in every look.
+
+Next:
+
+1. Rain's corners on bilabials (the tooth tips on "m").
+2. Open the exports in Unity or Unreal.
+3. Pushed to the private repo on 1 Jan 2027 as a backup, without a ship-check, at Rabiat's request (the December audit of 86066ad stopped without a verdict). Run one before the repo goes public or the app is hosted.
+
 ## 4 Dec 2026, three free characters in Blender
 
 Rabiat asked for a video of downloadable characters with proper rigs and hair talking, Disney-style among them, to pick which kind to go on with, and asked whether "ARKit" means Apple's software. It doesn't here: ARKit's 52 face-shape names are the industry's common naming (MetaHuman, Unity, Maya pipelines, Blender add-ons, Character Creator, VTubers); ArticuRig only reads the names. Rabiat chose all three candidates and okayed installing Blender.
@@ -51,9 +103,7 @@ Decisions:
 
 Next:
 
-1. Rain's corners on bilabials (the tooth tips on "m"): all three styles stay, so she needs it.
-2. Open the three exports in Unity or Unreal.
-3. Commit (message shown first), then `/ship-check` before pushing to main.
+1. Carried into the entry above.
 
 ## 4 Dec 2026, milestone 4: for animators (their character, their line, their rig)
 

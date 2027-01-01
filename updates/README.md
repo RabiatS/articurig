@@ -1,6 +1,6 @@
 # Progress
 
-How ArticuRig got here, one step at a time, oldest first. Every picture opens its video: watch with sound, the voice is the point. The latest is [four views](#4-dec-2026-four-views-chimera-beside-every-style).
+How ArticuRig got here, one step at a time, oldest first. Every picture opens its video: watch with sound, the voice is the point. The latest is [more people and styles, from the side](#4-dec-2026-more-people-and-styles-from-the-side).
 
 Everything here is kept in the repo, so it survives `scripts/proof.sh` rebuilding `out/`. Videos are recorded frame by frame with real audio: the viewer through `tools/record-video.ts`, the Blender renders through `tools/blender-talk.py`, `tools/chimera-frames.ts` and `tools/split-screen.sh`. The pictures are frames from those videos.
 
@@ -68,8 +68,20 @@ The same line, split four ways: CHIMERA's see-through head with its tract lines 
 
 [![CHIMERA's see-through head beside the anime, realistic and Disney-style characters, all saying the same line](images/2026-12-04-four-views.jpg)](2026-12-04-four-views.mp4)
 
-[Video, 5 s, 2560x980](2026-12-04-four-views.mp4). Made at Rabiat's request; waiting for her verdict.
+[Video, 5 s, 2560x980](2026-12-04-four-views.mp4). Rabiat: use more diverse characters, show them from the side, and mix in the top animation styles.
+
+## 4 Dec 2026: more people and styles, from the side
+
+Six more characters from Microsoft's free Rocketbox set, chosen for a range of skin tones, ages and cultures, among them a child, a woman in a hijab and a man with a full beard. Each one's own ARKit face shapes are found by name and driven with no points marked. The side view shows what a front view hides: the lips pushing forward and the jaw swinging back. The women say SLT's line, then the men and the boy say BDL's, each holding still while the other voice speaks.
+
+[![Six Rocketbox characters, each from the front and the side, the bottom row talking](images/2026-12-04-people-front-and-side.jpg)](2026-12-04-people-front-and-side.mp4)
+
+The same exports in the main styles of animation, each from the front and the side: CHIMERA's tract, anime with ink lines, a 3D animated film, a 2D cartoon in flat fills and ink, stop motion in clay animated on twos (each pose held two frames, the light flickering between poses as on a real shoot), and realistic. The looks are rendering choices in Blender; the rig and its motion are the same file in every one.
+
+[![CHIMERA, anime, 3D film, 2D cartoon, stop motion and realistic, each from the front and the side](images/2026-12-04-styles-front-and-side.jpg)](2026-12-04-styles-front-and-side.mp4)
+
+Videos: [people, 8.8 s](2026-12-04-people-front-and-side.mp4) and [styles, 5 s](2026-12-04-styles-front-and-side.mp4), both 1920x1040 with sound. Made at Rabiat's request; waiting for her verdict.
 
 ## Credits
 
-Recordings: CMU ARCTIC (free licence). CHIMERA vocal tract model: [jamesondh/chimera-vocal-synth](https://github.com/jamesondh/chimera-vocal-synth), MIT. Rain Rig (c) Blender Foundation, cloud.blender.org, CC-BY 4.0. Microsoft Rocketbox avatars, MIT. VRM1 sample (c) pixiv, VRM Public License. Michelle: three.js's example character, from Mixamo. Test heads: MakeHuman base mesh, CC0.
+Recordings: CMU ARCTIC (free licence). CHIMERA vocal tract model: [jamesondh/chimera-vocal-synth](https://github.com/jamesondh/chimera-vocal-synth), MIT. Rain Rig (c) Blender Foundation, cloud.blender.org, CC-BY 4.0. Microsoft Rocketbox avatars (Female_Adult_01, _03, _06, Female_Party_02, Male_Adult_04, _19, Male_Child_02), MIT. VRM1 sample (c) pixiv, VRM Public License. Michelle: three.js's example character, from Mixamo. Test heads: MakeHuman base mesh, CC0.

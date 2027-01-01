@@ -63,7 +63,8 @@ tools/                   align.ts, eval-arctic.ts, make-character.ts, record-vid
                          make-test-heads.ts, make-shapes-heads.ts, rig-head.ts, rig-test-heads.ts,
                          validate-glb.ts; Blender scripts blender-talk.py (render an export),
                          blender-fbx2glb.py, blender-rain.py; chimera-frames.ts and split-screen.sh
-                         (CHIMERA's head beside the Blender renders, one video)
+                         (CHIMERA's head beside the Blender renders, one video); grid-video.py
+                         (characters front and side in a grid, one or two voices)
 viewer/                  Vite page: CHIMERA's 3D head, the exported character, the rigger
 scripts/                 fetch-arctic.sh, fetch-makehuman.sh, proof.sh, animate.sh
 vendor/chimera/          CHIMERA (MIT), git submodule pinned to a commit
