@@ -1,4 +1,4 @@
-# Builds the rigger as a static site and puts it on GitHub Pages. Does nothing while the repo is private.
+# Builds the rigger as a static site and puts it on GitHub Pages. Skipped if the repo is private.
 name: Website
 on:
   push:

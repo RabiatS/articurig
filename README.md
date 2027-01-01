@@ -4,7 +4,7 @@ Auto-rig a realistic character's mouth and animate jaw, tongue, lips and larynx 
 
 **Make a 3D character say your line.** Bring a character and a voice recording, and get the character back as an animated .glb with its jaw, lips, tongue and throat moving. It runs in the browser: no account, nothing uploaded.
 
-**Use it:** https://rabiats.github.io/articurig/ (live once this repo is public; until then, [run it yourself](#run-it-yourself))
+**Use it:** https://rabiats.github.io/articurig/
 
 [![The rigger marking nine points on a head, painting its skin weights, then the rigged head saying a line](docs/media/milestone-3-preview.gif)](updates/2026-12-03-milestone-3-any-head.mp4)
 
@@ -40,7 +40,7 @@ bun run setup               # once: fetches CHIMERA, installs, builds the voice 
 bun run start               # then open http://127.0.0.1:5320/
 ```
 
-`bun run build:site` writes the app as plain files in `dist/site`, to put on any web host. `bun tools/site-check.ts` clicks through it. On GitHub, `.github/workflows/site.yml` does the same on every push to main, once the repo is public and Pages is set to GitHub Actions.
+`bun run build:site` writes the app as plain files in `dist/site`, to put on any web host. `bun tools/site-check.ts` clicks through it. On GitHub, `.github/workflows/site.yml` publishes it on every push to main.
 
 ## Develop it
 

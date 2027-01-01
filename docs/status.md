@@ -13,19 +13,21 @@ Done and verified:
 - LICENSE (MIT), THIRD-PARTY.md, an issue form, a README that starts with what it does. `bun run setup` and `bun run start`; a missing engine now says so instead of a blank page.
 - `tools/site-check.ts` clicks through the built site in Chrome: a sample, a marked head, its own recording (an .m4a), both downloads, the help, a bad file. No missing files and no request to any other host.
 
+Now live (1 Jan 2027, Rabiat's decision, without a ship-check):
+
+- The repo is public, and https://rabiats.github.io/articurig/ is published from main by `.github/workflows/site.yml`: every push to main goes live.
+
 Not verified:
 
-- The GitHub Pages workflow: it does nothing while the repo is private, so it has never run.
 - Safari and Firefox. Phones: the layout is for a computer.
 - No animator has used it. The help's advice on lips tearing and lying-down characters is written from how the rig works, not from reports.
 - Unity and Unreal.
 
 Next:
 
-1. Make the repo public and turn on Pages (Rabiat's decision: the whole history goes public with it).
-2. Watch one animator use it without help.
-3. Blinks and small head movement in the samples and videos.
-4. Rain's corners on bilabials.
+1. Watch one animator use it without help.
+2. Blinks and small head movement in the samples and videos.
+3. Rain's corners on bilabials.
 
 ## 4 Dec 2026, more people and styles, front and side
 
