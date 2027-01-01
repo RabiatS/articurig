@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>How to lip sync a 3D character for free (Mixamo, VRoid, ARKit) | ArticuRig</title>
+    <meta name="description" content="Step by step: add lip sync to a Mixamo, VRoid, Blender or game character from a voice recording, free and in your browser, then open it in Blender." />
+    <link rel="canonical" href="https://rabiats.github.io/articurig/guide.html" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="ArticuRig" />
+    <meta property="og:title" content="How to lip sync a 3D character for free (Mixamo, VRoid, ARKit) | ArticuRig" />
+    <meta property="og:description" content="Step by step: add lip sync to a Mixamo, VRoid, Blender or game character from a voice recording, free and in your browser, then open it in Blender." />
+    <meta property="og:url" content="https://rabiats.github.io/articurig/guide.html" />
+    <meta property="og:image" content="https://rabiats.github.io/articurig/share.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A see-through head with its vocal tract, a realistic woman and a cartoon character, saying the same sound" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Is it free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. There is no account, no limit and no watermark, and you can use the results in paid work. The characters and recordings you bring keep their own licences."}}, {"@type": "Question", "name": "Do you get a copy of my character or my voice?", "acceptedAnswer": {"@type": "Answer", "text": "No. Everything runs in your browser on your own computer, and nothing is uploaded."}}, {"@type": "Question", "name": "Does it work with Mixamo characters?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Download the character from Mixamo as FBX Binary and drop it in. It keeps its skeleton, its weights and any dance or walk that came with it."}}, {"@type": "Question", "name": "Does my character need blend shapes?", "acceptedAnswer": {"@type": "Answer", "text": "No. If it has ARKit, Oculus, VRChat, VRoid or VRM mouth shapes, they are used and there is nothing to set up. If it has none, you mark seven to nine points and it builds a mouth rig."}}, {"@type": "Question", "name": "Which programs can open the result?", "acceptedAnswer": {"@type": "Answer", "text": "It is a .glb file with the animation inside. It has been tested in Blender 5.3. Unity, Unreal Engine and Godot can import .glb files too, but those are not tested yet."}}, {"@type": "Question", "name": "Which languages work?", "acceptedAnswer": {"@type": "Answer", "text": "English only for now."}}, {"@type": "Question", "name": "Does it work from audio alone?", "acceptedAnswer": {"@type": "Answer", "text": "No. It needs the words as well as the recording, because it says the same words itself and then matches the two."}}]}</script>
+    <link rel="icon" href="./favicon.svg" />
+    <style>
+      @font-face { font-family: Archivo; src: url(./fonts/archivo-latin.woff2) format("woff2"); font-weight: 100 900; }
+      :root { color-scheme: dark; }
+      body { margin: 0; background: #000; color: #eaf7ff; font: 17px/1.65 Archivo, system-ui, sans-serif; }
+      main, header, footer { max-width: 760px; margin: 0 auto; padding: 0 24px; }
+      header { padding-top: 20px; display: flex; justify-content: space-between; align-items: center; }
+      header strong { font-size: 18px; letter-spacing: 0.04em; color: #5be381; }
+      a { color: #a9dcf8; text-underline-offset: 3px; }
+      h1 { font-size: clamp(32px, 6vw, 46px); line-height: 1.1; font-weight: 600; margin: 56px 0 20px; text-wrap: balance; }
+      h2 { font-size: 26px; line-height: 1.25; font-weight: 600; margin: 56px 0 12px; }
+      h3 { font-size: 18px; margin: 28px 0 4px; }
+      p { margin: 0 0 16px; }
+      li { margin-bottom: 8px; }
+      img { display: block; width: 100%; height: auto; border: 1px solid #133954; margin: 24px 0; box-sizing: border-box; }
+      .go { display: inline-block; padding: 13px 20px; background: #ffb340; color: #1a1000; font-weight: 600; line-height: 1; text-decoration: none; }
+      .row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+      .row img { margin: 0; }
+      footer { padding-block: 48px; font-size: 14px; color: #7cbfe6; }
+      @media (max-width: 560px) { .row { grid-template-columns: 1fr 1fr; } }
+    </style>
+  </head>
+  <body>
+    <header><strong>ArticuRig</strong><a href="./">Open the app</a></header>
+    <main>
+      <h1>How to lip sync a 3D character from a voice recording</h1>
+      <p>You need a 3D character, a recording of one line, and the words it says. ArticuRig does the mouth for you in the browser, and you get the character back as an animated file. It is free, with no account, and your files stay on your computer.</p>
+      <p><a class="go" href="./">Open ArticuRig</a></p>
+      <h2>No character yet? Start with a sample</h2>
+      <p>Four characters are ready in the app, with sample voice lines. Pick one, press the animate button, and watch it talk.</p>
+      <div class="row">
+        <img src="./heads/woman.jpg" width="240" height="300" alt="Realistic woman with curly hair" />
+        <img src="./heads/man.jpg" width="240" height="300" alt="Realistic man with a beard" />
+        <img src="./heads/hijab.jpg" width="240" height="300" alt="Realistic woman in a white hijab" />
+        <img src="./heads/rain.jpg" width="240" height="300" alt="Cartoon character with big blue eyes" />
+      </div>
+      <h2>1. Load your character</h2>
+      <p>Drop a .glb or .fbx on the page. It should be standing upright and facing forward.</p>
+      <ul>
+        <li><strong>Mixamo:</strong> download it as FBX Binary. Its skeleton and any animation it came with are kept.</li>
+        <li><strong>VRoid and VRM:</strong> open the .vrm as it is. Its own mouth shapes are used. Hair and clothes that swing in VRM apps will be still.</li>
+        <li><strong>ARKit face shapes:</strong> found by name, so there is nothing to set up.</li>
+        <li><strong>Blender:</strong> export your character with File, Export, glTF 2.0, as .glb.</li>
+      </ul>
+      <p>If it has no mouth shapes, click the points the app asks for: lips, mouth corners, chin, jaw hinge and throat, and the tongue if there is one.</p>
+      <img src="./help/points.jpg" width="1280" height="800" alt="A head in ArticuRig with points marked on its lips, chin, jaw and throat" loading="lazy" />
+      <h2>2. Add the voice</h2>
+      <p>Choose your sound file (wav, mp3 or m4a), type exactly what it says, and press Line it up. Each recording can hold up to 25 seconds of speech. Keep music and background noise out of it.</p>
+      <h2>3. Animate and download</h2>
+      <p>Check the preview with the sound on. You can change the frame rate, how strongly the lips and jaw move, and how far ahead of the sound the mouth goes. Then download the .glb.</p>
+      <img src="./help/preview.jpg" width="1280" height="800" alt="The finished head talking, beside a cutaway of its tongue and teeth" />
+      <h2>4. Open it in Blender</h2>
+      <p>Set the scene to the same frame rate first, then use File, Import, glTF 2.0. Add your recording to the timeline, because the sound is not inside the file. The line is an animation of its own, so you can layer it over a walk or a dance.</p>
+      <h2>Questions</h2>
+      <h3>Is it free?</h3>
+      <p>Yes. There is no account, no limit and no watermark, and you can use the results in paid work. The characters and recordings you bring keep their own licences.</p>
+      <h3>Do you get a copy of my character or my voice?</h3>
+      <p>No. Everything runs in your browser on your own computer, and nothing is uploaded.</p>
+      <h3>Does it work with Mixamo characters?</h3>
+      <p>Yes. Download the character from Mixamo as FBX Binary and drop it in. It keeps its skeleton, its weights and any dance or walk that came with it.</p>
+      <h3>Does my character need blend shapes?</h3>
+      <p>No. If it has ARKit, Oculus, VRChat, VRoid or VRM mouth shapes, they are used and there is nothing to set up. If it has none, you mark seven to nine points and it builds a mouth rig.</p>
+      <h3>Which programs can open the result?</h3>
+      <p>It is a .glb file with the animation inside. It has been tested in Blender 5.3. Unity, Unreal Engine and Godot can import .glb files too, but those are not tested yet.</p>
+      <h3>Which languages work?</h3>
+      <p>English only for now.</p>
+      <h3>Does it work from audio alone?</h3>
+      <p>No. It needs the words as well as the recording, because it says the same words itself and then matches the two.</p>
+      <p><a class="go" href="./">Try it now</a></p>
+    </main>
+    <footer>Made by <a href="https://www.rabiatsadiq.com/">Rabiat Sadiq</a>. <a href="https://github.com/RabiatS/articurig">Code on GitHub</a>, MIT. The voice model is <a href="https://github.com/jamesondh/chimera-vocal-synth">CHIMERA</a> by Jameson Hodge. Characters: Microsoft Rocketbox, MIT; Rain Rig (c) Blender Foundation, cloud.blender.org, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, made smaller. <a href="./THIRD-PARTY.txt">All credits</a>.</footer>
+  </body>
+</html>

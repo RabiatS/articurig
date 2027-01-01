@@ -13,6 +13,13 @@ Done and verified:
 - LICENSE (MIT), THIRD-PARTY.md, an issue form, a README that starts with what it does. `bun run setup` and `bun run start`; a missing engine now says so instead of a blank page.
 - `tools/site-check.ts` clicks through the built site in Chrome: a sample, a marked head, its own recording (an .m4a), both downloads, the help, a bad file. No missing files and no request to any other host.
 
+Also added, 1 Jan 2027:
+
+- Four characters to try (three Rocketbox, Rain), shrunk from 33 to 57 MB to 2 to 8 MB by `tools/slim-glb.py`; a welcome screen built round them; .vrm files open as they are.
+- To be found: page titles and descriptions, a share picture, a static guide (`viewer/site/guide.html`) with questions marked up for search, a sitemap, GitHub topics, a Hugging Face Space (`RabiatS/articurig`, the same build: upload `dist/site` with `viewer/site/space-readme.md` as its README.md). Google still has to be told about the sitemap in Search Console, which needs Rabiat.
+- Bug fixed: rigging a second character released the voice model the preview was drawing with (the engine shares one per body), so the cutaway froze.
+- Look: Rabiat chose to keep the CHIMERA lab look, which researchers know. The old Rabiat theme is retired.
+
 Now live (1 Jan 2027, Rabiat's decision, without a ship-check):
 
 - The repo is public, and https://rabiats.github.io/articurig/ is published from main by `.github/workflows/site.yml`: every push to main goes live.

@@ -113,6 +113,8 @@ export function CharacterView(props: Props) {
     let follow: { bone: THREE.Object3D; restInv: THREE.Matrix4 } | null = null;
     /** the `body` view: the whole character, framed as loaded, the camera still */
     let wholeDist = 0;
+    /** driven through its own shapes: the size comes from the mouth alone, so show more of the face */
+    let roomy = false;
     const ride = new THREE.Matrix4();
     let target = new THREE.Vector3(0, 0.74, 0.11);
     let fit: Fit | null = null;
@@ -227,7 +229,8 @@ export function CharacterView(props: Props) {
         if (hb && view !== "body") {
           follow = { bone: hb, restInv: hb.matrixWorld.clone().invert() };
           // a face cam: the mouth in the middle
-          if (st && view === "front") target.set(midX, st[1] + 0.012 * k, st[2] - 0.03 * k);
+          roomy = !!extras?.shapes;
+          if (st && view === "front") target.set(midX, st[1] + (roomy ? 0.035 : 0.012) * k, st[2] - 0.03 * k);
         }
         if (view === "body") {
           const box = new THREE.Box3().setFromObject(gltf.scene);
@@ -284,7 +287,7 @@ export function CharacterView(props: Props) {
       // camera
       let az = cut ? -Math.PI / 2 : -0.5;
       if (orbit) az = (cut ? -Math.PI / 2 : -0.75) + (cut ? 0.25 : 1.0) * Math.sin((t / orbit) * Math.PI * 2) * 0.5;
-      const dist = wholeDist || (cut ? 0.62 : follow ? 0.42 : 0.6) * k;
+      const dist = wholeDist || (cut ? 0.62 : roomy ? 0.8 : follow ? 0.42 : 0.6) * k;
       const el = cut ? 0.02 : 0.1;
       camera.position.set(target.x + dist * Math.sin(az) * Math.cos(el), target.y + dist * Math.sin(el), target.z + dist * Math.cos(az) * Math.cos(el));
       if (follow) {

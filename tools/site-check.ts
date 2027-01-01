@@ -45,22 +45,34 @@ const download = async () => {
 
 try {
   await page.goto(url);
-  await page.getByRole("heading", { name: "Make your character say your line" }).waitFor();
+  await page.getByRole("heading", { name: "Make a character say your line" }).waitFor();
   await page.waitForTimeout(500);
   await shot("start.png");
-  await click("How it works");
+  await click("Help");
   await page.getByRole("heading", { name: "How to use ArticuRig" }).waitFor();
   await page.waitForTimeout(500);
   await shot("help.png");
   await page.getByText("There is no tongue or teeth").click();
   await click("Close");
 
-  await click("Try it with a sample");
-  await click("Animate its blend shapes");
-  await page.getByRole("link", { name: /^Download/ }).waitFor();
-  await download();
+  for (const [name, marked] of [["Woman", false], ["Man", false], ["Woman in hijab", false], ["Cartoon", true]] as const) {
+    await page.goto(url);
+    await click(name);
+    if (marked) await click("Mark them for me");
+    await click(marked ? "Rig and animate" : "Animate its blend shapes");
+    await page.getByRole("link", { name: /^Download/ }).waitFor();
+    await download();
+    await click("Preview");
+    await page.waitForTimeout(1100);
+    await shot(`sample-${name.toLowerCase().replaceAll(" ", "-")}.png`);
+  }
+  const guide = await browser.newPage();
+  guide.on("response", (r) => r.status() >= 400 && bad.push(`${r.status()} ${r.url()}`));
+  await guide.goto(new URL("guide.html", url).href);
+  if (shots) await guide.screenshot({ path: join(shots, "guide.png"), fullPage: true });
+  await guide.close();
 
-  await click("Female");
+  await click("Plain head");
   await page.getByText("Mark them for me").waitFor();
   await page.waitForTimeout(600);
   await click("Mark them for me");

@@ -18,6 +18,7 @@ const project = resolve(root, "..");
 const vendor = resolve(project, "vendor/chimera");
 const outDir = resolve(project, "out");
 const samples = resolve(project, "samples");
+const extras = resolve(root, "site"); // the guide, the sitemap and the share picture
 const siteDir = resolve(project, "dist/site");
 
 if (!existsSync(resolve(vendor, "src/wasm/chimera.wasm")))
@@ -37,6 +38,7 @@ function site(): Plugin {
     apply: "build",
     generateBundle() {
       for (const f of filesIn(samples)) if (f !== "README.md" && !f.includes(".DS_Store")) this.emitFile({ type: "asset", fileName: f, source: readFileSync(resolve(samples, f)) });
+      for (const f of filesIn(extras)) if (!f.includes(".DS_Store") && !f.startsWith("space-")) this.emitFile({ type: "asset", fileName: f, source: readFileSync(resolve(extras, f)) });
       this.emitFile({ type: "asset", fileName: "lines/index.json", source: JSON.stringify(linesIn(resolve(samples, "lines")).sort()) });
       for (const f of ["LICENSE", "THIRD-PARTY.md"]) this.emitFile({ type: "asset", fileName: `${f.replace(".md", "")}.txt`, source: readFileSync(resolve(project, f)) });
     },
@@ -67,6 +69,7 @@ function serveOut(): Plugin {
         else if (url.startsWith("/heads/")) file = resolve(outDir, "heads", url.slice("/heads/".length));
         else if (url.startsWith("/rigged/")) file = resolve(outDir, "rigged", url.slice("/rigged/".length));
         else if (url.startsWith("/help/")) file = resolve(samples, url.slice(1));
+        else if (url === "/guide.html") return res.setHeader("Content-Type", "text/html"), void createReadStream(resolve(extras, "guide.html")).pipe(res);
         if (!file) return next();
         if (!existsSync(file) && /^\/(lines|heads)\//.test(url)) file = resolve(samples, url.slice(1));
         if (!(file.startsWith(outDir + sep) || file.startsWith(samples + sep)) || !existsSync(file) || !statSync(file).isFile()) {

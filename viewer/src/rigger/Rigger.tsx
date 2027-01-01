@@ -38,11 +38,15 @@ import { lineFromRecording, MAX_SPEECH_S } from "./voice.ts";
 /** where the page's own files are: beside it, wherever it is hosted */
 const BASE = import.meta.env.BASE_URL;
 
-const SAMPLES: { id: string; label: string; note: string; body: BodyName; /** no points to mark */ shapes?: true; /** a test case for us, not for the buttons */ hidden?: true }[] = [
-  { id: "female", label: "Female", note: "stored in cm under a 0.01 node; teeth in one mesh", body: "female" },
+const SAMPLES: { id: string; label: string; note: string; body: BodyName; /** no points to mark */ shapes?: true; /** the line that suits it */ line?: string; /** a test case for us, not for the buttons */ hidden?: true }[] = [
+  { id: "woman", label: "Woman", note: "realistic, with face shapes: no points to mark", body: "female", shapes: true, line: "slt_a0015" },
+  { id: "man", label: "Man", note: "realistic, with face shapes: no points to mark", body: "male", shapes: true, line: "bdl_a0008" },
+  { id: "hijab", label: "Woman in hijab", note: "realistic, with face shapes: no points to mark", body: "female", shapes: true, line: "slt_a0015" },
+  { id: "rain", label: "Cartoon", note: "no face shapes: try marking the points, or have them marked for you", body: "female", line: "slt_a0015" },
+  { id: "female", label: "Plain head", note: "a bare head with teeth and a tongue, to practise marking points", body: "female", line: "slt_a0015" },
   { id: "dense-cm", label: "Dense", note: "4× the triangles, centimetres, a seam through the lips", body: "female", hidden: true },
-  { id: "male", label: "Male", note: "the milestone 2 head, one mesh per part", body: "male" },
-  { id: "male-arkit", label: "With face shapes", note: "has ARKit blend shapes of its own: no points to mark", body: "male", shapes: true },
+  { id: "male", label: "Male", note: "the milestone 2 head, one mesh per part", body: "male", hidden: true },
+  { id: "male-arkit", label: "With face shapes", note: "a plain head with ARKit shapes", body: "male", shapes: true, hidden: true },
 ];
 
 const ROLE_LABEL: Record<Role, string> = { skin: "Skin", teeth: "Teeth (both)", upperTeeth: "Upper teeth", lowerTeeth: "Lower teeth", tongue: "Tongue", rigid: "Rides the head" };
@@ -280,7 +284,17 @@ export function Rigger() {
 
   async function openSample(id: string) {
     const s = SAMPLES.find((x) => x.id === id)!;
-    await open(await (await get(`${BASE}heads/${id}.glb`)).arrayBuffer(), `${id}.glb`, s);
+    setError(null);
+    setBusy(`Loading ${s.label.toLowerCase()}…`);
+    let data: ArrayBuffer;
+    try {
+      data = await (await get(`${BASE}heads/${id}.glb`)).arrayBuffer();
+    } catch (e) {
+      setBusy(null);
+      throw e;
+    }
+    await open(data, `${id}.glb`, s);
+    if (s.line && !q.has("line") && !demo) setLineId(s.line);
   }
 
   // a head named in the address loads at the start
@@ -408,7 +422,7 @@ export function Rigger() {
       const glb = s.output === "animation" ? await exportGlb(animationOnly(built), { ...extras, animationOnly: true }) : full;
       const exportMs = performance.now() - t0;
       const blob = (x: ArrayBuffer) => URL.createObjectURL(new Blob([x], { type: "model/gltf-binary" }));
-      const base = h.name.replace(/\.(glb|gltf|fbx)$/i, "");
+      const base = h.name.replace(/\.(glb|gltf|fbx|vrm)$/i, "");
       const res: Result = {
         glb,
         url: blob(glb),
@@ -490,7 +504,7 @@ export function Rigger() {
       const glb = await exportGlb(built, extras);
       const exportMs = performance.now() - t1;
       const url = URL.createObjectURL(new Blob([glb], { type: "model/gltf-binary" }));
-      const base = h.name.replace(/\.(glb|gltf|fbx)$/i, "");
+      const base = h.name.replace(/\.(glb|gltf|fbx|vrm)$/i, "");
       const res: Result = {
         glb,
         url,
@@ -645,7 +659,7 @@ export function Rigger() {
   const done = steps.filter((s) => clicks[s.key]).length;
   return (
     <div
-      className="ar ar-rigger"
+      className={`ar ar-rigger${head || demo ? "" : " rg-empty"}`}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
@@ -658,14 +672,16 @@ export function Rigger() {
     >
       <header className="ar-top">
         <span className="ar-mark">ArticuRig</span>
-        <span className="ar-kicker">The rigger</span>
-        <span className="ar-headline">Your character and your line: mark a few points (none if it has blend shapes), get back a .glb that says it</span>
         {!demo && (
-          <span className="rg-help-open">
-            <Chip toggle={false} onClick={() => setHelp(true)}>
+          <nav className="rg-nav">
+            <a href={`${BASE}guide.html`}>Guide</a>
+            <a href="https://github.com/RabiatS/articurig" target="_blank" rel="noreferrer">
+              GitHub
+            </a>
+            <button type="button" onClick={() => setHelp(true)}>
               Help
-            </Chip>
-          </span>
+            </button>
+          </nav>
         )}
       </header>
       <Help open={help} onClose={() => setHelp(false)} />
@@ -677,13 +693,13 @@ export function Rigger() {
             </h3>
             <div className="rg-row">
               {SAMPLES.filter((s) => !s.hidden).map((s) => (
-                <Chip key={s.id} toggle={false} on={head?.name === `${s.id}.glb`} title={s.note} onClick={() => openSample(s.id)}>
+                <Chip key={s.id} toggle={false} on={head?.name === `${s.id}.glb`} title={s.note} onClick={() => openSample(s.id).catch((e) => setError(String(e)))}>
                   {s.label}
                 </Chip>
               ))}
               <label className="chip rg-file">
-                Open .glb or .fbx…
-                <input type="file" accept=".glb,.gltf,.fbx,model/gltf-binary" onChange={(e) => e.target.files?.[0]?.arrayBuffer().then((b) => open(b, e.target.files![0].name))} />
+                Open your own…
+                <input type="file" accept=".glb,.gltf,.fbx,.vrm,model/gltf-binary" onChange={(e) => e.target.files?.[0]?.arrayBuffer().then((b) => open(b, e.target.files![0].name))} />
               </label>
             </div>
             <p className="rg-note">{head ? `${head.name}: ${head.parts.length} meshes, ${head.parts.reduce((s, p) => s + p.vertices, 0).toLocaleString()} vertices` : "Drop a .glb or .fbx anywhere (a Mixamo character works), open one, or try a sample. It should stand upright and face +Z, as glTF expects."}</p>
@@ -1061,7 +1077,7 @@ export function Rigger() {
               />
             </Screen>
           </div>
-          {!head && !demo && <QuickStart onSample={() => openSample("male-arkit").catch((e) => setError(String(e)))} onHelp={() => setHelp(true)} />}
+          {!head && !demo && <QuickStart busy={busy} error={error} onFile={(f) => f.arrayBuffer().then((b) => open(b, f.name))} samples={SAMPLES.filter((s) => !s.hidden).slice(0, 4)} onSample={(id) => openSample(id).catch((e) => setError(String(e)))} onHelp={() => setHelp(true)} />}
           {tab === "preview" && result && (
             <div className="rg-preview">
               <div className="rg-preview-heads">

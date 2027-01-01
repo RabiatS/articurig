@@ -8,6 +8,8 @@ Auto-rig a realistic character's mouth and animate jaw, tongue, lips and larynx 
 
 [![The rigger marking nine points on a head, painting its skin weights, then the rigged head saying a line](docs/media/milestone-3-preview.gif)](updates/2026-12-03-milestone-3-any-head.mp4)
 
+**No character yet?** The app has four to try: three realistic people and a cartoon. There is a [step-by-step guide](https://rabiats.github.io/articurig/guide.html) for Mixamo, VRoid, ARKit and Blender characters.
+
 **Get help:** press Help in the app for a picture guide and common problems, or [report a problem](https://github.com/RabiatS/articurig/issues/new/choose).
 
 It's early. It speaks English only, moves the mouth and throat but not the eyes or brows, and the results have been opened in Blender but not yet in Unity or Unreal. Sounds land a median of 23 ms from where they are in the test recordings. More: [every progress video](updates/README.md), including [one line in six looks](updates/2026-12-04-styles-front-and-side.mp4) and [a Mixamo character keeping its own rig and dance](updates/2026-12-04-their-rig-kept.mp4); [status log](docs/status.md); [plan](docs/plan.md).
