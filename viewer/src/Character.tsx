@@ -282,6 +282,8 @@ export function CharacterView(props: Props) {
       const t = clock.time();
       if (mixer && action) {
         const dur = action.getClip().duration;
+        // a clip that reached its end pauses itself, and setTime would leave it there on a replay
+        action.paused = false;
         mixer.setTime(loop ? t % (dur + 0.6) : t);
       }
       // camera

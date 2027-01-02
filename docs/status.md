@@ -26,6 +26,8 @@ Last pass, 1 Jan 2027:
 - Phones: the face first, the steps under it, no sideways scroll (checked at 390 px in Chrome).
 - Portfolio page published: https://www.rabiatsadiq.com/case-studies/articurig.html
 - Rabiat's own voice: three lines, first in the list and on every sample but the man. Take 2 of "purple pies" was used (take 1 says "et" for "ate" and has a 1.4 s pause). Aligned with commas where the recording pauses, which halved the mouth movement during silence (1,040 to 530 ms on that line). Idea: do this in the app by itself, from the recording's own pauses.
+- Bug Rabiat found: on a second Play the cartoon's face stayed still while the cutaway's lines moved. A clip that ends before its sound pauses itself (three.js, clampWhenFinished) and `setTime` doesn't wake it. Fixed in `Character.tsx`; `site-check.ts` now plays every sample twice.
+- Once everything is set (face shapes found, the last point marked, or a recording lined up), the preview opens by itself. After "Change points" it waits for the button, so several points can be moved.
 - Work stops here. Left open: a real animator's test, Safari and Firefox, Unity and Unreal.
 
 Now live (1 Jan 2027, Rabiat's decision, without a ship-check):

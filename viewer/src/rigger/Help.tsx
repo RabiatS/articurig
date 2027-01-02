@@ -104,7 +104,7 @@ export function Help({ open, onClose }: { open: boolean; onClose: () => void }) 
               <img src={`${BASE}help/preview.jpg`} alt="The finished character talking beside a cutaway of its mouth" />
               <div>
                 <h3>3. Animate, check, download</h3>
-                <p>The preview plays the same animation you download. To change it, open Animation: frame rate, how strongly the lips and jaw move, smoothing, and how far ahead of the sound the mouth goes. Your character's own skeleton and animations are kept.</p>
+                <p>Once everything is set, the preview opens by itself: press Play. It is the same animation you download. To change it, open Animation: frame rate, how strongly the lips and jaw move, smoothing, and how far ahead of the sound the mouth goes. Your character's own skeleton and animations are kept.</p>
               </div>
             </li>
           </ol>

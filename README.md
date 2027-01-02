@@ -16,7 +16,7 @@ It's early. It speaks English only, moves the mouth and throat but not the eyes 
 
 ## For animators
 
-Open the app and drop in your character, or press "Try it with a sample" first.
+Open the app and drop in your character, or press Play on the one it opens with.
 
 1. **Your character**, .glb or .fbx, standing upright and facing +Z (glTF's way; any units). What happens depends on what it has:
    - **ARKit or viseme blend shapes** (`jawOpen`, `mouthFunnel`...; Ready Player Me's `viseme_aa`, VRChat's `vrc.v_aa`, VRoid's `Fcl_MTH_A`, VRM's `aa`): found by name, nothing to mark. The line drives them and nothing else in the file changes. ARKit shapes follow CHIMERA's jaw, lips and tongue frame by frame; visemes peak in the middle of each sound, one key per sound when you ask for fewer keys.
@@ -25,7 +25,7 @@ Open the app and drop in your character, or press "Try it with a sample" first.
 2. **Mark the points** (not needed for blend shapes): upper and lower lip, both corners, chin, jaw hinge, larynx, and the tongue's tip and back. No tongue mesh (most game characters): seven points, and the tongue's bones follow CHIMERA's tongue.
 3. **Your line**: "Your recording…" takes wav, mp3, m4a, aiff, up to 25 s of speech each, with the words it says. Several takes at once: one line of script per file, in file-name order.
 4. **Animation settings**: frame rate (24, 25, 30, 60), fewer keys to edit or one per frame, the mouth's lead on the sound (animators often put it a frame or two early), smoothing, strength per group (jaw, lips, corners, tongue, larynx), every recording as its own clip in one file, and the whole character or the skeleton and clips alone.
-5. **Rig and animate**, check the preview (it plays the downloaded file itself, with one of your body clips under the line if you like), then **Download**.
+5. The preview opens by itself once everything is set: press Play (it plays the downloaded file itself, with one of your body clips under the line if you like), then **Download**.
 
 The output is always .glb: Blender imports it (tested in 5.3); Unity (glTFast), Unreal and Godot read .glb too, not tested yet. From Maya, go through Blender or a glTF plugin.
 

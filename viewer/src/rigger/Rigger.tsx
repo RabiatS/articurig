@@ -38,11 +38,11 @@ import { lineFromRecording, MAX_SPEECH_S } from "./voice.ts";
 /** where the page's own files are: beside it, wherever it is hosted */
 const BASE = import.meta.env.BASE_URL;
 
-const SAMPLES: { id: string; label: string; note: string; body: BodyName; /** no points to mark */ shapes?: true; /** the line that suits it */ line?: string; /** a test case for us, not for the buttons */ hidden?: true }[] = [
+const SAMPLES: { id: string; label: string; note: string; body: BodyName; /** no points to mark */ shapes?: true; /** the line that suits it */ line?: string; /** its points come already marked */ marked?: boolean; /** a test case for us, not for the buttons */ hidden?: true }[] = [
   { id: "woman", label: "Woman", note: "realistic, with face shapes: no points to mark", body: "female", shapes: true, line: "rabiat_hello" },
   { id: "man", label: "Man", note: "realistic, with face shapes: no points to mark", body: "male", shapes: true, line: "bdl_a0008" },
   { id: "hijab", label: "Woman in hijab", note: "realistic, with face shapes: no points to mark", body: "female", shapes: true, line: "rabiat_wait" },
-  { id: "rain", label: "Cartoon", note: "no face shapes: try marking the points, or have them marked for you", body: "female", line: "rabiat_pies" },
+  { id: "rain", label: "Cartoon", note: "no face shapes: its points are already marked", body: "female", marked: true, line: "rabiat_pies" },
   { id: "female", label: "Plain head", note: "a bare head with teeth and a tongue, to practise marking points", body: "female", line: "rabiat_hello" },
   { id: "dense-cm", label: "Dense", note: "4× the triangles, centimetres, a seam through the lips", body: "female", hidden: true },
   { id: "male", label: "Male", note: "the milestone 2 head, one mesh per part", body: "male", hidden: true },
@@ -208,7 +208,7 @@ export function Rigger() {
   const [sampleClicks, setSampleClicks] = useState<Clicks | null>(null);
   const [lineIds, setLineIds] = useState<{ id: string; label: string }[]>([]);
   const [lineId, setLineId] = useState(q.get("line") ?? "rabiat_hello");
-  const [body, setBody] = useState<BodyName>("male");
+  const [body, setBody] = useState<BodyName>("female");
   const [recFiles, setRecFiles] = useState<File[]>([]);
   const [script, setScript] = useState("");
   const [recNote, setRecNote] = useState<string | null>(null);
@@ -234,8 +234,10 @@ export function Rigger() {
   // a character with mouth blend shapes of its own (ARKit, visemes) is driven through them: no points
   const found = useMemo(() => (head ? findShapes(shapeMeshes(head.parts)) : null), [head]);
   const shapeMode = !!found && useShapes;
-  const state = useRef({ head, clicks, result, settings, shapeMode });
-  state.current = { head, clicks, result, settings, shapeMode };
+  const state = useRef({ head, clicks, result, settings, shapeMode, lineId, body, sampleClicks });
+  state.current = { head, clicks, result, settings, shapeMode, lineId, body, sampleClicks };
+  /** animate by itself once the last point is marked; off after "Change points", so several can be moved */
+  const auto = useRef(true);
 
   // a head with no tongue mesh skips the tongue's two points (CHIMERA's rest tongue places its joints)
   const hasTongue = !!head?.parts.some((p) => p.role === "tongue");
@@ -267,6 +269,7 @@ export function Rigger() {
     try {
       const h = await loadHead(data, name);
       if (mine !== opening.current) return false;
+      auto.current = true;
       setHead(h);
       setUseShapes(true);
       setClicks({});
@@ -310,9 +313,28 @@ export function Rigger() {
     // a recording of their own stays picked when they try another character
     const line = own.has(lineId) || q.has("line") ? lineId : (s.line ?? lineId);
     setLineId(line);
-    if (!s.shapes || q.has("head")) return;
+    if (!(s.shapes || s.marked) || q.has("head")) return;
     await settled();
-    if (state.current.head?.name === `${id}.glb`) await rigAndExport(line, s.body, state.current.settings, true);
+    if (s.marked && state.current.sampleClicks) setClicks(state.current.sampleClicks);
+    await talk(line);
+  }
+
+  /** Their own character: one with face shapes needs nothing more, so it talks at once. */
+  async function openOwn(f: File) {
+    if (await open(await f.arrayBuffer(), f.name)) await talk();
+  }
+
+  /** Once everything is set (face shapes, or every point marked), animate and show the preview, ready to play. */
+  async function talk(line?: string) {
+    await settled();
+    const { head: h, clicks: c, shapeMode: shapes, lineId: lid, body: b, settings: s } = state.current;
+    if (!h || (!shapes && clickSteps(h.parts.some((p) => p.role === "tongue")).some((x) => !c[x.key]))) return;
+    try {
+      await rigAndExport(line ?? lid, b, s, shapes);
+      if (state.current.head === h) setTab("preview");
+    } catch (e) {
+      setError(String(e instanceof Error ? e.message : e));
+    }
   }
 
   // a head named in the address loads at the start
@@ -366,6 +388,7 @@ export function Rigger() {
     if (!p) return;
     setClicks((c) => ({ ...c, [activeStep.key]: p }));
     setRedo(null);
+    if (auto.current) talk();
   }
   const down = useRef<[number, number] | null>(null);
 
@@ -462,6 +485,7 @@ export function Rigger() {
         shapes: null,
       };
       if (!res.previewUrl) res.previewUrl = res.url;
+      if (state.current.head !== h) return res; // another character was opened meanwhile
       const old = state.current.result;
       if (old) for (const u of new Set([old.url, old.previewUrl])) URL.revokeObjectURL(u);
       setResult(res);
@@ -585,6 +609,7 @@ export function Rigger() {
   }
 
   function startOver() {
+    auto.current = false;
     setResult(null);
     setRigged(null);
     setTab("rig");
@@ -686,7 +711,7 @@ export function Rigger() {
         const audio = files.filter(isAudio);
         if (audio.length) return setRecFiles(audio);
         const f = files[0];
-        if (f) f.arrayBuffer().then((b) => open(b, f.name));
+        if (f) openOwn(f);
       }}
     >
       <header className="ar-top">
@@ -734,7 +759,7 @@ export function Rigger() {
               ))}
               <label className="chip rg-file">
                 Open your own…
-                <input type="file" accept=".glb,.gltf,.fbx,.vrm,model/gltf-binary" onChange={(e) => e.target.files?.[0]?.arrayBuffer().then((b) => open(b, e.target.files![0].name))} />
+                <input type="file" accept=".glb,.gltf,.fbx,.vrm,model/gltf-binary" onChange={(e) => e.target.files?.[0] && openOwn(e.target.files[0])} />
               </label>
             </div>
             <p className="rg-note">{head ? `${head.name}: ${head.parts.length} meshes, ${head.parts.reduce((s, p) => s + p.vertices, 0).toLocaleString()} vertices` : "Drop a .glb or .fbx anywhere (a Mixamo character works), open one, or try a sample. It should stand upright and face +Z, as glTF expects."}</p>
@@ -825,7 +850,7 @@ export function Rigger() {
                     Undo
                   </Chip>
                   {sampleClicks && (
-                    <Chip toggle={false} onClick={() => setClicks(sampleClicks)}>
+                    <Chip toggle={false} onClick={() => (setClicks(sampleClicks), talk())}>
                       Mark them for me
                     </Chip>
                   )}
@@ -863,6 +888,7 @@ export function Rigger() {
                       onClick={() =>
                         Promise.all(recFiles.map(async (f) => ({ name: f.name, type: f.type, data: await f.arrayBuffer() })))
                           .then((fs) => addRecordings(fs, script, body))
+                          .then((made) => talk(made.at(-1)!.id))
                           .catch((e) => setError(String(e instanceof Error ? e.message : e)))
                       }
                     >
@@ -968,13 +994,13 @@ export function Rigger() {
                 </div>
               </details>
               {!result ? (
-                <Chip toggle={false} tone="amber" disabled={(!shapeMode && done < steps.length) || !!busy} onClick={() => rigAndExport().catch((e) => setError(String(e instanceof Error ? e.message : e)))}>
+                <Chip toggle={false} tone="amber" disabled={(!shapeMode && done < steps.length) || !!busy} onClick={() => talk()}>
                   {shapeMode ? "Animate its blend shapes" : "Rig and animate"}
                 </Chip>
               ) : (
                 <>
                   {(lineId !== result.line.id || body !== result.body || !sameSettings(settings, result.settings)) && (
-                    <Chip toggle={false} tone="amber" disabled={!!busy} onClick={() => rigAndExport().catch((e) => setError(String(e instanceof Error ? e.message : e)))}>
+                    <Chip toggle={false} tone="amber" disabled={!!busy} onClick={() => talk()}>
                       {lineId !== result.line.id || body !== result.body ? "Bake this line" : "Bake again"}
                     </Chip>
                   )}
@@ -1113,7 +1139,7 @@ export function Rigger() {
             </Screen>
           </div>
           {starting && !head && <p className="rg-loading" role="status">Loading a character…</p>}
-          {!head && !demo && !starting && <QuickStart busy={busy} error={error} onFile={(f) => f.arrayBuffer().then((b) => open(b, f.name))} samples={SAMPLES.filter((s) => !s.hidden).slice(0, 4)} onSample={(id) => openSample(id).catch((e) => setError(String(e)))} onHelp={() => setHelp(true)} />}
+          {!head && !demo && !starting && <QuickStart busy={busy} error={error} onFile={openOwn} samples={SAMPLES.filter((s) => !s.hidden).slice(0, 4)} onSample={(id) => openSample(id).catch((e) => setError(String(e)))} onHelp={() => setHelp(true)} />}
           {tab === "preview" && result && (
             <div className="rg-preview">
               <div className="rg-preview-heads">

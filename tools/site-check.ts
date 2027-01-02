@@ -43,6 +43,25 @@ const download = async () => {
   if (size < 50000) bad.push(`${d.suggestedFilename()} is only ${size} bytes`);
 };
 
+/** Let the line end, press Play again, and see that the face still moves. */
+const replays = async (name: string) => {
+  await page.evaluate(() => {
+    const a = document.querySelector("audio")!;
+    a.currentTime = a.duration - 0.25;
+    return a.play();
+  });
+  await page.waitForFunction(() => document.querySelector("audio")!.ended);
+  await page.waitForTimeout(200);
+  await page.locator(".rg-play").click();
+  await page.waitForFunction(() => document.querySelector("audio")!.currentTime > 0.1);
+  const seen = new Set<string>();
+  for (let i = 0; i < 4; i++) {
+    await page.waitForTimeout(150);
+    seen.add((await page.locator(".rg-preview-heads canvas").first().screenshot()).toString("base64"));
+  }
+  if (seen.size < 3) bad.push(`${name}: the face stays still when the line is played again`);
+};
+
 try {
   await page.goto(url);
   await page.getByRole("heading", { name: "Make a character say your line" }).waitFor();
@@ -60,18 +79,15 @@ try {
   await page.getByText("There is no tongue or teeth").click();
   await click("Close");
 
-  for (const [name, marked] of [["Woman", false], ["Man", false], ["Woman in hijab", false], ["Cartoon", true]] as const) {
+  for (const name of ["Woman", "Man", "Woman in hijab", "Cartoon"] as const) {
     await page.goto(url);
     await click(name);
-    if (marked) {
-      await click("Mark them for me");
-      await click("Rig and animate");
-    }
     const file = { Woman: "woman", Man: "man", "Woman in hijab": "hijab", Cartoon: "rain" }[name];
     await page.getByRole("link", { name: new RegExp(`^Download ${file}-`) }).waitFor();
     await download();
-    await click("Preview");
-    await page.waitForTimeout(1100);
+    await page.locator(".rg-play").waitFor();
+    await replays(name);
+    await page.waitForTimeout(600);
     await shot(`sample-${name.toLowerCase().replaceAll(" ", "-")}.png`);
   }
   const guide = await browser.newPage();
@@ -87,6 +103,9 @@ try {
   await page.getByText("Mark them for me").waitFor();
   await page.waitForTimeout(600);
   await click("Mark them for me");
+  // it goes to the preview by itself; back to the points for the picture, and to add a recording
+  await page.locator(".rg-play").waitFor();
+  await click("Change points");
   await page.getByText("9/9").waitFor();
   await page.waitForTimeout(1500);
   await shot("points.jpg");
@@ -97,11 +116,10 @@ try {
     await page.getByText(/^Lined up/).waitFor();
     await page.getByText(/^Lined up/).scrollIntoViewIfNeeded();
     await shot("line.jpg");
-  }
-  await click("Rig and animate");
+  } else await click("Rig and animate");
   await page.getByRole("link", { name: /^Download/ }).waitFor();
   await download();
-  await click("Preview");
+  await page.locator(".rg-play").waitFor();
   await page.waitForTimeout(1900);
   await shot("preview.jpg");
 
