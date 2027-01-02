@@ -224,6 +224,11 @@ export function Rigger() {
   const [useShapes, setUseShapes] = useState(true);
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setSettings((s) => ({ ...s, [k]: v }));
   const [help, setHelp] = useState(false);
+  /** counts the characters opened: one that finishes loading after another was picked is dropped */
+  const opening = useRef(0);
+  /** the page opens on a character that is ready to talk (not for the tools, the demo or a named head) */
+  const [starting, setStarting] = useState(() => !demo && !capturing && !q.has("head") && !q.has("mode"));
+  const [playing, setPlaying] = useState(false);
   const audioRef = useRef<HTMLAudioElement>(null);
   const [clock, setClock] = useState<Clock | null>(null);
   // a character with mouth blend shapes of its own (ARKit, visemes) is driven through them: no points
@@ -255,11 +260,13 @@ export function Rigger() {
     })().catch(() => {});
   }, []);
 
-  async function open(data: ArrayBuffer, name: string, sample?: (typeof SAMPLES)[number]) {
+  async function open(data: ArrayBuffer, name: string, sample?: (typeof SAMPLES)[number]): Promise<boolean> {
+    const mine = ++opening.current;
     setError(null);
     setBusy(`Reading ${name}…`);
     try {
       const h = await loadHead(data, name);
+      if (mine !== opening.current) return false;
       setHead(h);
       setUseShapes(true);
       setClicks({});
@@ -273,16 +280,21 @@ export function Rigger() {
       if (sample) {
         setBody(sample.body);
         const c = sample.shapes ? null : await fetch(`${BASE}heads/${sample.id}.clicks.json`).then((r) => (r.ok ? r.json() : null));
+        if (mine !== opening.current) return false;
         setSampleClicks(c);
       }
+      return true;
     } catch (e) {
-      setError(`Could not open ${name}. It may be damaged, or not really a .glb or .fbx: try exporting it again. (${e instanceof Error ? e.message : String(e)})`);
+      if (mine === opening.current) setError(`Could not open ${name}. It may be damaged, or not really a .glb or .fbx: try exporting it again. (${e instanceof Error ? e.message : String(e)})`);
+      return false;
     } finally {
-      setBusy(null);
+      if (mine === opening.current) setBusy(null);
     }
   }
 
+  /** Load a sample; one with face shapes needs no points, so it goes straight on to talking. */
   async function openSample(id: string) {
+    const mine = ++opening.current;
     const s = SAMPLES.find((x) => x.id === id)!;
     setError(null);
     setBusy(`Loading ${s.label.toLowerCase()}…`);
@@ -290,17 +302,23 @@ export function Rigger() {
     try {
       data = await (await get(`${BASE}heads/${id}.glb`)).arrayBuffer();
     } catch (e) {
+      if (mine !== opening.current) return;
       setBusy(null);
       throw e;
     }
-    await open(data, `${id}.glb`, s);
-    if (s.line && !q.has("line") && !demo) setLineId(s.line);
+    if (mine !== opening.current || !(await open(data, `${id}.glb`, s)) || demo) return;
+    // a recording of their own stays picked when they try another character
+    const line = own.has(lineId) || q.has("line") ? lineId : (s.line ?? lineId);
+    setLineId(line);
+    if (!s.shapes || q.has("head")) return;
+    await settled();
+    if (state.current.head?.name === `${id}.glb`) await rigAndExport(line, s.body, state.current.settings, true);
   }
 
   // a head named in the address loads at the start
   useEffect(() => {
     const id = q.get("head");
-    if (id) openSample(id).catch((e) => setError(String(e)));
+    if (id || starting) openSample(id ?? "woman").catch((e) => setError(String(e))).finally(() => setStarting(false));
   }, []);
 
   // markers and the camera follow the clicks and the step
@@ -525,6 +543,7 @@ export function Rigger() {
         merged: null,
         shapes: { set: f.set, found: f.found, of: f.of, driven: built.driven, kept: built.kept },
       };
+      if (state.current.head !== h) return URL.revokeObjectURL(url), res; // another character was opened meanwhile
       const old = state.current.result;
       if (old) for (const u of new Set([old.url, old.previewUrl])) URL.revokeObjectURL(u);
       setResult(res);
@@ -659,7 +678,7 @@ export function Rigger() {
   const done = steps.filter((s) => clicks[s.key]).length;
   return (
     <div
-      className={`ar ar-rigger${head || demo ? "" : " rg-empty"}`}
+      className={`ar ar-rigger${head || demo || starting ? "" : " rg-empty"}`}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
@@ -687,12 +706,28 @@ export function Rigger() {
       <Help open={help} onClose={() => setHelp(false)} />
       <div className="rg-body">
         <aside className="rg-panel">
+          {!demo && (
+            <div className="rg-intro">
+              <h1>Make a character say your line</h1>
+              <p>Press Play, pick another character, or add your own character and voice. Nothing is uploaded.</p>
+            </div>
+          )}
           <section className="rg-sec">
             <h3>
               <i>1</i> Head
             </h3>
+            {!demo && (
+              <div className="rg-samples rg-pick">
+                {SAMPLES.filter((s) => !s.hidden).slice(0, 4).map((s) => (
+                  <button key={s.id} type="button" aria-pressed={head?.name === `${s.id}.glb`} title={s.note} onClick={() => openSample(s.id).catch((e) => setError(String(e)))}>
+                    <img src={`${BASE}heads/${s.id}.jpg`} alt="" width={240} height={300} />
+                    <span>{s.label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="rg-row">
-              {SAMPLES.filter((s) => !s.hidden).map((s) => (
+              {SAMPLES.filter((s) => !s.hidden).slice(demo ? 0 : 4).map((s) => (
                 <Chip key={s.id} toggle={false} on={head?.name === `${s.id}.glb`} title={s.note} onClick={() => openSample(s.id).catch((e) => setError(String(e)))}>
                   {s.label}
                 </Chip>
@@ -1077,7 +1112,8 @@ export function Rigger() {
               />
             </Screen>
           </div>
-          {!head && !demo && <QuickStart busy={busy} error={error} onFile={(f) => f.arrayBuffer().then((b) => open(b, f.name))} samples={SAMPLES.filter((s) => !s.hidden).slice(0, 4)} onSample={(id) => openSample(id).catch((e) => setError(String(e)))} onHelp={() => setHelp(true)} />}
+          {starting && !head && <p className="rg-loading" role="status">Loading a character…</p>}
+          {!head && !demo && !starting && <QuickStart busy={busy} error={error} onFile={(f) => f.arrayBuffer().then((b) => open(b, f.name))} samples={SAMPLES.filter((s) => !s.hidden).slice(0, 4)} onSample={(id) => openSample(id).catch((e) => setError(String(e)))} onHelp={() => setHelp(true)} />}
           {tab === "preview" && result && (
             <div className="rg-preview">
               <div className="rg-preview-heads">
@@ -1099,8 +1135,13 @@ export function Rigger() {
                 )}
               </div>
               <div className="rg-preview-foot">
+                {!capturing && (
+                  <button type="button" className="rg-play" onClick={() => (playing ? audioRef.current?.pause() : audioRef.current?.play())}>
+                    {playing ? "Pause" : "Play"}
+                  </button>
+                )}
                 <span className="ar-line">“{result.line.text}”</span>
-                {!capturing && <audio ref={audioRef} src={result.line.audioUrl ?? `${BASE}lines/${result.line.id}/${result.line.actor.file}`} controls autoPlay className="ar-audio" />}
+                {!capturing && <audio ref={audioRef} src={result.line.audioUrl ?? `${BASE}lines/${result.line.id}/${result.line.actor.file}`} controls autoPlay onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEmptied={() => setPlaying(false)} className="ar-audio" />}
               </div>
             </div>
           )}

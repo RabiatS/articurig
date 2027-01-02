@@ -20,6 +20,12 @@ Also added, 1 Jan 2027:
 - Bug fixed: rigging a second character released the voice model the preview was drawing with (the engine shares one per body), so the cutaway froze.
 - Look: Rabiat chose to keep the CHIMERA lab look, which researchers know. The old Rabiat theme is retired.
 
+Last pass, 1 Jan 2027:
+
+- The page opens on a character that is ready to talk (Rabiat's request), with a Play button and the others as picture buttons. Samples with face shapes go straight to the preview; picking another while one loads is safe. `?mode=rigger` still opens empty, for the tools.
+- Phones: the face first, the steps under it, no sideways scroll (checked at 390 px in Chrome).
+- Work stops here. Left open: Rabiat's own voice lines (the recording is in Messages, which the tools can't read), the portfolio page (drafted, not published), a real animator's test, Safari and Firefox, Unity and Unreal.
+
 Now live (1 Jan 2027, Rabiat's decision, without a ship-check):
 
 - The repo is public, and https://rabiats.github.io/articurig/ is published from main by `.github/workflows/site.yml`: every push to main goes live.

@@ -927,6 +927,54 @@ body,
   color: var(--label-quiet);
 }
 
+.rg-intro h1 {
+  margin: 0 0 6px;
+  font: 600 22px/1.2 Archivo, system-ui, sans-serif;
+  color: var(--white);
+}
+
+.rg-intro p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--label);
+}
+
+.rg-samples.rg-pick {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.rg-pick button[aria-pressed="true"] {
+  border-color: var(--amber);
+}
+
+.rg-pick span {
+  padding: 6px;
+  font-size: 12px;
+}
+
+.rg-play {
+  flex: none;
+  min-width: 104px;
+  padding: 14px 24px;
+  border: 0;
+  background: var(--amber);
+  color: #1a1000;
+  font: 600 18px/1 Archivo, system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.rg-loading {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  text-align: center;
+  font-size: 18px;
+  color: var(--label);
+}
+
 @media (max-width: 720px) {
   .rg-samples {
     grid-template-columns: 1fr 1fr;
@@ -939,5 +987,43 @@ body,
 @media (prefers-reduced-motion: reduce) {
   .rg-samples img {
     transition: none;
+  }
+}
+
+/* a phone: the talking face first, the steps under it */
+@media (max-width: 720px) {
+  .ar-rigger {
+    height: auto;
+    min-height: 100vh;
+  }
+  .ar-rigger .rg-body {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .ar-rigger .rg-main {
+    order: -1;
+    flex: none;
+    height: 68vh;
+    height: 68svh;
+  }
+  .ar-rigger .rg-panel {
+    overflow: visible;
+  }
+  .ar-rigger.rg-empty .rg-main {
+    height: auto;
+    min-height: 80vh;
+  }
+  .rg-empty .rg-start {
+    position: static;
+  }
+  .rg-preview-heads {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rg-preview-heads > :nth-child(2) {
+    display: none;
+  }
+  .rg-preview-foot .ar-audio {
+    display: none;
   }
 }

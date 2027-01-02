@@ -46,8 +46,13 @@ const download = async () => {
 try {
   await page.goto(url);
   await page.getByRole("heading", { name: "Make a character say your line" }).waitFor();
-  await page.waitForTimeout(500);
+  // it opens on a face that is ready to talk, with nothing clicked
+  await page.getByRole("link", { name: "Download woman-slt_a0015.glb" }).waitFor();
+  await page.waitForTimeout(1500);
   await shot("start.png");
+  await click("Play");
+  await page.waitForFunction(() => document.querySelector("audio")!.currentTime > 0.5);
+  await shot("talking.png");
   await click("Help");
   await page.getByRole("heading", { name: "How to use ArticuRig" }).waitFor();
   await page.waitForTimeout(500);
@@ -58,9 +63,12 @@ try {
   for (const [name, marked] of [["Woman", false], ["Man", false], ["Woman in hijab", false], ["Cartoon", true]] as const) {
     await page.goto(url);
     await click(name);
-    if (marked) await click("Mark them for me");
-    await click(marked ? "Rig and animate" : "Animate its blend shapes");
-    await page.getByRole("link", { name: /^Download/ }).waitFor();
+    if (marked) {
+      await click("Mark them for me");
+      await click("Rig and animate");
+    }
+    const file = { Woman: "woman", Man: "man", "Woman in hijab": "hijab", Cartoon: "rain" }[name];
+    await page.getByRole("link", { name: new RegExp(`^Download ${file}-`) }).waitFor();
     await download();
     await click("Preview");
     await page.waitForTimeout(1100);
@@ -72,6 +80,9 @@ try {
   if (shots) await guide.screenshot({ path: join(shots, "guide.png"), fullPage: true });
   await guide.close();
 
+  // a pick made while another character is loading wins
+  await page.goto(url);
+  await click("Man");
   await click("Plain head");
   await page.getByText("Mark them for me").waitFor();
   await page.waitForTimeout(600);
