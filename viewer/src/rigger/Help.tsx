@@ -130,7 +130,7 @@ export function Help({ open, onClose }: { open: boolean; onClose: () => void }) 
             <a href="https://github.com/jamesondh/chimera-vocal-synth" target="_blank" rel="noreferrer">
               CHIMERA
             </a>{" "}
-            by Jameson Hodge. Sample characters: Microsoft Rocketbox (MIT), Rain Rig © Blender Foundation, cloud.blender.org (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>, made smaller), and a MakeHuman head. Sample voices: CMU ARCTIC.{" "}
+            by Jameson Hodge. Sample characters: Microsoft Rocketbox (MIT), Rain Rig © Blender Foundation, cloud.blender.org (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>, made smaller), and a MakeHuman head. Sample voices: Rabiat Sadiq and CMU ARCTIC.{" "}
             <a href={REPO} target="_blank" rel="noreferrer">
               Code, licence and credits
             </a>

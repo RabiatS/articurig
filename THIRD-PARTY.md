@@ -11,7 +11,8 @@ ArticuRig's own code is MIT (see LICENSE). It uses and ships the work below, eac
 | Sample characters `woman`, `man`, `hijab` (`samples/heads`) | Microsoft Rocketbox avatars, (c) Microsoft | MIT, in full below; textures and face shapes reduced |
 | Sample character `rain` (`samples/heads`) | Rain Rig (c) Blender Foundation, cloud.blender.org | [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/); rig removed, materials rebuilt, textures reduced |
 | The other sample heads (`samples/heads`) | made from the MakeHuman base mesh | CC0 |
-| Sample recordings (`samples/lines`) | CMU ARCTIC, Carnegie Mellon University, copyright 2003 | `samples/lines/CMU-ARCTIC-COPYING.txt` |
+| Sample recordings `rabiat_*` (`samples/lines`) | (c) Rabiat Sadiq | Shared as sample lines for ArticuRig; not covered by the MIT licence on the code |
+| The other sample recordings (`samples/lines`) | CMU ARCTIC, Carnegie Mellon University, copyright 2003 | `samples/lines/CMU-ARCTIC-COPYING.txt` |
 
 Only in the progress videos and pictures in `updates/`, not in the tool:
 

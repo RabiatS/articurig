@@ -30,4 +30,4 @@ English only. Tested in Blender 5.3, not yet in Unity or Unreal.
 - [Full-page version](https://rabiats.github.io/articurig/)
 - [Code](https://github.com/RabiatS/articurig) and [problem reports](https://github.com/RabiatS/articurig/issues)
 
-Made by [Rabiat Sadiq](https://www.rabiatsadiq.com/). Characters: Microsoft Rocketbox avatars, MIT; Rain Rig (c) Blender Foundation, cloud.blender.org, CC-BY 4.0, made smaller. Sample voices: CMU ARCTIC. All credits are in THIRD-PARTY.txt.
+Made by [Rabiat Sadiq](https://www.rabiatsadiq.com/). Characters: Microsoft Rocketbox avatars, MIT; Rain Rig (c) Blender Foundation, cloud.blender.org, CC-BY 4.0, made smaller. Sample voices: Rabiat Sadiq and CMU ARCTIC. All credits are in THIRD-PARTY.txt.

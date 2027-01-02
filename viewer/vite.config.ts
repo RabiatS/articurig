@@ -27,6 +27,9 @@ if (!existsSync(resolve(vendor, "src/wasm/chimera.wasm")))
 /** folders with a line.json in them */
 const linesIn = (dir: string) => (existsSync(dir) ? readdirSync(dir).filter((d) => existsSync(resolve(dir, d, "line.json"))) : []);
 
+/** Rabiat's own lines lead the list */
+const inOrder = (ids: string[]) => ids.sort((a, b) => Number(b.startsWith("rabiat_")) - Number(a.startsWith("rabiat_")) || a.localeCompare(b));
+
 /** every file under a folder, as paths from it */
 const filesIn = (dir: string, at = ""): string[] =>
   readdirSync(resolve(dir, at), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? filesIn(dir, `${at}${e.name}/`) : [`${at}${e.name}`]));
@@ -39,7 +42,7 @@ function site(): Plugin {
     generateBundle() {
       for (const f of filesIn(samples)) if (f !== "README.md" && !f.includes(".DS_Store")) this.emitFile({ type: "asset", fileName: f, source: readFileSync(resolve(samples, f)) });
       for (const f of filesIn(extras)) if (!f.includes(".DS_Store") && !f.startsWith("space-")) this.emitFile({ type: "asset", fileName: f, source: readFileSync(resolve(extras, f)) });
-      this.emitFile({ type: "asset", fileName: "lines/index.json", source: JSON.stringify(linesIn(resolve(samples, "lines")).sort()) });
+      this.emitFile({ type: "asset", fileName: "lines/index.json", source: JSON.stringify(inOrder(linesIn(resolve(samples, "lines")))) });
       for (const f of ["LICENSE", "THIRD-PARTY.md"]) this.emitFile({ type: "asset", fileName: `${f.replace(".md", "")}.txt`, source: readFileSync(resolve(project, f)) });
     },
     closeBundle() {
@@ -57,7 +60,7 @@ function serveOut(): Plugin {
       server.middlewares.use((req, res, next) => {
         const url = decodeURIComponent((req.url ?? "").split("?")[0]);
         if (url === "/lines/index.json") {
-          const ids = [...new Set([...linesIn(resolve(outDir, "aligned")), ...linesIn(resolve(samples, "lines"))])].sort();
+          const ids = inOrder([...new Set([...linesIn(resolve(outDir, "aligned")), ...linesIn(resolve(samples, "lines"))])]);
           res.setHeader("Content-Type", "application/json");
           res.end(JSON.stringify(ids));
           return;

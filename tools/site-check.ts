@@ -47,7 +47,7 @@ try {
   await page.goto(url);
   await page.getByRole("heading", { name: "Make a character say your line" }).waitFor();
   // it opens on a face that is ready to talk, with nothing clicked
-  await page.getByRole("link", { name: "Download woman-slt_a0015.glb" }).waitFor();
+  await page.getByRole("link", { name: "Download woman-rabiat_hello.glb" }).waitFor();
   await page.waitForTimeout(1500);
   await shot("start.png");
   await click("Play");

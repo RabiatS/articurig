@@ -39,11 +39,11 @@ import { lineFromRecording, MAX_SPEECH_S } from "./voice.ts";
 const BASE = import.meta.env.BASE_URL;
 
 const SAMPLES: { id: string; label: string; note: string; body: BodyName; /** no points to mark */ shapes?: true; /** the line that suits it */ line?: string; /** a test case for us, not for the buttons */ hidden?: true }[] = [
-  { id: "woman", label: "Woman", note: "realistic, with face shapes: no points to mark", body: "female", shapes: true, line: "slt_a0015" },
+  { id: "woman", label: "Woman", note: "realistic, with face shapes: no points to mark", body: "female", shapes: true, line: "rabiat_hello" },
   { id: "man", label: "Man", note: "realistic, with face shapes: no points to mark", body: "male", shapes: true, line: "bdl_a0008" },
-  { id: "hijab", label: "Woman in hijab", note: "realistic, with face shapes: no points to mark", body: "female", shapes: true, line: "slt_a0015" },
-  { id: "rain", label: "Cartoon", note: "no face shapes: try marking the points, or have them marked for you", body: "female", line: "slt_a0015" },
-  { id: "female", label: "Plain head", note: "a bare head with teeth and a tongue, to practise marking points", body: "female", line: "slt_a0015" },
+  { id: "hijab", label: "Woman in hijab", note: "realistic, with face shapes: no points to mark", body: "female", shapes: true, line: "rabiat_wait" },
+  { id: "rain", label: "Cartoon", note: "no face shapes: try marking the points, or have them marked for you", body: "female", line: "rabiat_pies" },
+  { id: "female", label: "Plain head", note: "a bare head with teeth and a tongue, to practise marking points", body: "female", line: "rabiat_hello" },
   { id: "dense-cm", label: "Dense", note: "4× the triangles, centimetres, a seam through the lips", body: "female", hidden: true },
   { id: "male", label: "Male", note: "the milestone 2 head, one mesh per part", body: "male", hidden: true },
   { id: "male-arkit", label: "With face shapes", note: "a plain head with ARKit shapes", body: "male", shapes: true, hidden: true },
@@ -207,7 +207,7 @@ export function Rigger() {
   const [redo, setRedo] = useState<ClickKey | null>(null);
   const [sampleClicks, setSampleClicks] = useState<Clicks | null>(null);
   const [lineIds, setLineIds] = useState<{ id: string; label: string }[]>([]);
-  const [lineId, setLineId] = useState(q.get("line") ?? "bdl_a0001");
+  const [lineId, setLineId] = useState(q.get("line") ?? "rabiat_hello");
   const [body, setBody] = useState<BodyName>("male");
   const [recFiles, setRecFiles] = useState<File[]>([]);
   const [script, setScript] = useState("");

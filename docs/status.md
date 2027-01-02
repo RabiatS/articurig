@@ -25,7 +25,8 @@ Last pass, 1 Jan 2027:
 - The page opens on a character that is ready to talk (Rabiat's request), with a Play button and the others as picture buttons. Samples with face shapes go straight to the preview; picking another while one loads is safe. `?mode=rigger` still opens empty, for the tools.
 - Phones: the face first, the steps under it, no sideways scroll (checked at 390 px in Chrome).
 - Portfolio page published: https://www.rabiatsadiq.com/case-studies/articurig.html
-- Work stops here. Left open: Rabiat's own voice lines (the recording is in Messages, which the tools can't read), a real animator's test, Safari and Firefox, Unity and Unreal.
+- Rabiat's own voice: three lines, first in the list and on every sample but the man. Take 2 of "purple pies" was used (take 1 says "et" for "ate" and has a 1.4 s pause). Aligned with commas where the recording pauses, which halved the mouth movement during silence (1,040 to 530 ms on that line). Idea: do this in the app by itself, from the recording's own pauses.
+- Work stops here. Left open: a real animator's test, Safari and Firefox, Unity and Unreal.
 
 Now live (1 Jan 2027, Rabiat's decision, without a ship-check):
 

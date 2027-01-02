@@ -98,7 +98,7 @@ data/, out/              Downloaded clips and generated files (not committed)
 ArticuRig is [MIT](LICENSE): use it for anything, including paid work. What you make with it is yours. Everything it builds on is listed in [THIRD-PARTY.md](THIRD-PARTY.md).
 
 - CHIMERA by Jameson Hodge, MIT. The exporter's recorders follow its CLI's.
-- Test audio: CMU ARCTIC (Carnegie Mellon University), free licence, two clips in `samples/`, the rest fetched on demand.
+- Test audio: CMU ARCTIC (Carnegie Mellon University), free licence, four clips in `samples/`, the rest fetched on demand. The `rabiat_` lines are my own voice.
 - Test head: MakeHuman base mesh hm08 and targets, CC0, fetched on demand; the sample heads are made from it.
 - Michelle, in the milestone 4 video: three.js's example character (from Mixamo), not in the repo.
 - In the Blender comparison and four-view videos and their pictures in `updates/`: Rain Rig (c) Blender Foundation, cloud.blender.org, CC-BY 4.0; Microsoft Rocketbox avatars, MIT; VRM1 sample (c) pixiv, VRM Public License.
